@@ -7,16 +7,28 @@ import 'package:http/testing.dart';
 import 'package:simrs_mobile/main.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
+import 'package:simrs_mobile/views/login_view.dart';
 
 class _IdleBiometrics extends BiometricUnlock {
   @override
   Future<bool> canUse() async => false;
 
   @override
+  Future<bool> isEnabled() async => false;
+
+  @override
   Future<bool> hasSavedSession() async => false;
 
   @override
   Future<void> clear() async {}
+}
+
+class _EnabledBiometrics extends _IdleBiometrics {
+  @override
+  Future<bool> isEnabled() async => true;
+
+  @override
+  Future<bool> hasSavedSession() async => true;
 }
 
 void main() {
@@ -145,5 +157,17 @@ void main() {
 
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('HI Siti'), findsNothing);
+  });
+
+  testWidgets('Login view shows biometrics after they are enabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: LoginView(biometrics: _EnabledBiometrics())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('biometric-button')), findsOneWidget);
+    expect(find.text('Sign in with fingerprint or PIN'), findsOneWidget);
   });
 }

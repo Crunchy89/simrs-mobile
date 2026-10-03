@@ -4,12 +4,7 @@ import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/views/dashboard_view.dart';
 
 class LoginView extends StatefulWidget {
-  const LoginView({
-    super.key,
-    this.authApi,
-    this.biometrics,
-    this.onSignedIn,
-  });
+  const LoginView({super.key, this.authApi, this.biometrics, this.onSignedIn});
 
   final AuthApi? authApi;
   final BiometricUnlock? biometrics;
@@ -39,7 +34,7 @@ class _LoginViewState extends State<LoginView> {
     if (gate == null) {
       return;
     }
-    final ready = await gate.canUse() && await gate.hasSavedSession();
+    final ready = await gate.isEnabled() && await gate.hasSavedSession();
     if (mounted) {
       setState(() => _canUseBiometrics = ready);
     }
@@ -54,33 +49,10 @@ class _LoginViewState extends State<LoginView> {
 
   Future<void> _offerBiometric(String token) async {
     final gate = widget.biometrics;
-    if (gate == null || !await gate.canUse() || !mounted) {
+    if (gate == null || !await gate.isEnabled()) {
       return;
     }
-    final enable = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Use biometrics?'),
-          content: const Text(
-            'Sign in next time with fingerprint or face recognition. Your password stays on the server.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Not now'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Enable'),
-            ),
-          ],
-        );
-      },
-    );
-    if (enable == true) {
-      await gate.saveToken(token);
-    }
+    await gate.saveToken(token);
   }
 
   Future<void> _signInWithBiometrics() async {
@@ -291,7 +263,9 @@ class _LoginViewState extends State<LoginView> {
                           if (_canUseBiometrics) ...[
                             OutlinedButton.icon(
                               key: const Key('biometric-button'),
-                              onPressed: _isLoading ? null : _signInWithBiometrics,
+                              onPressed: _isLoading
+                                  ? null
+                                  : _signInWithBiometrics,
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size.fromHeight(52),
                                 shape: RoundedRectangleBorder(
@@ -299,7 +273,9 @@ class _LoginViewState extends State<LoginView> {
                                 ),
                               ),
                               icon: const Icon(Icons.fingerprint),
-                              label: const Text('Sign in with biometrics'),
+                              label: const Text(
+                                'Sign in with fingerprint or PIN',
+                              ),
                             ),
                             const SizedBox(height: 12),
                           ],
@@ -403,9 +379,8 @@ class _FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        fontWeight: FontWeight.w600,
-      ),
+      style: Theme.of(context).textTheme.labelLarge
+          ?.copyWith(fontWeight: FontWeight.w600),
     );
   }
 }

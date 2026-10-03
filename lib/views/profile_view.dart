@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
+import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 
 class ProfileView extends StatefulWidget {
-  const ProfileView({super.key, required this.token, required this.authApi});
+  const ProfileView({
+    super.key,
+    required this.token,
+    required this.authApi,
+    this.biometrics,
+  });
 
   final String token;
   final AuthApi authApi;
+  final BiometricUnlock? biometrics;
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -17,11 +24,77 @@ class _ProfileViewState extends State<ProfileView> {
   String? _error;
   bool _loading = true;
   bool _signingOut = false;
+  bool _biometricAvailable = false;
+  bool _biometricEnabled = false;
+  bool _updatingBiometric = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadBiometric();
+  }
+
+  Future<void> _loadBiometric() async {
+    final gate = widget.biometrics;
+    if (gate == null) {
+      return;
+    }
+    final available = await gate.canUse();
+    final enabled = available && await gate.isEnabled();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _biometricAvailable = available;
+      _biometricEnabled = enabled;
+    });
+  }
+
+  Future<void> _setBiometric(bool enabled) async {
+    final gate = widget.biometrics;
+    if (gate == null || _updatingBiometric) {
+      return;
+    }
+    if (!enabled) {
+      setState(() => _updatingBiometric = true);
+      await gate.setEnabled(false);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _updatingBiometric = false;
+        _biometricEnabled = false;
+      });
+      return;
+    }
+
+    setState(() => _updatingBiometric = true);
+    final confirmed = await gate.confirm(
+      reason:
+          'Confirm your fingerprint, face, PIN, or pattern to enable sign-in',
+    );
+    if (!mounted) {
+      return;
+    }
+    if (!confirmed) {
+      setState(() => _updatingBiometric = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Device lock was not confirmed')),
+        );
+      return;
+    }
+    await gate.setEnabled(true);
+    await gate.saveToken(widget.token);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _updatingBiometric = false;
+      _biometricEnabled = true;
+    });
   }
 
   Future<void> _load() async {
@@ -120,6 +193,10 @@ class _ProfileViewState extends State<ProfileView> {
                                   profile: profile,
                                   signingOut: _signingOut,
                                   onSignOut: _signOut,
+                                  showBiometric: _biometricAvailable,
+                                  biometricEnabled: _biometricEnabled,
+                                  biometricBusy: _updatingBiometric,
+                                  onBiometricChanged: _setBiometric,
                                 ),
                         ),
                       ),
@@ -140,11 +217,19 @@ class _ProfileCard extends StatelessWidget {
     required this.profile,
     required this.signingOut,
     required this.onSignOut,
+    required this.showBiometric,
+    required this.biometricEnabled,
+    required this.biometricBusy,
+    required this.onBiometricChanged,
   });
 
   final StaffProfile profile;
   final bool signingOut;
   final VoidCallback onSignOut;
+  final bool showBiometric;
+  final bool biometricEnabled;
+  final bool biometricBusy;
+  final ValueChanged<bool> onBiometricChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -216,6 +301,20 @@ class _ProfileCard extends StatelessWidget {
           if (detail != details.last) const SizedBox(height: 12),
         ],
         const SizedBox(height: 28),
+        if (showBiometric) ...[
+          SwitchListTile(
+            key: const Key('biometric-switch'),
+            contentPadding: EdgeInsets.zero,
+            secondary: Icon(Icons.fingerprint, color: colorScheme.primary),
+            title: const Text('Biometric sign-in'),
+            subtitle: const Text(
+              'Asks for your fingerprint, face, PIN, or pattern.',
+            ),
+            value: biometricEnabled,
+            onChanged: biometricBusy ? null : onBiometricChanged,
+          ),
+          const SizedBox(height: 12),
+        ],
         OutlinedButton(
           key: const Key('sign-out-button'),
           onPressed: signingOut ? null : onSignOut,

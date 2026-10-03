@@ -1,27 +1,65 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:simrs_mobile/services/api_base_url.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/views/dashboard_view.dart';
 import 'package:simrs_mobile/views/login_view.dart';
 
-void main() {
-  runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await hideAndroidNavigationBar();
+  final baseUrl = await resolveApiBaseUrl();
+  runApp(MyApp(apiBaseUrl: baseUrl));
+}
+
+Future<void> hideAndroidNavigationBar() {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    return Future<void>.value();
+  }
+  return SystemChrome.setEnabledSystemUIMode(
+    SystemUiMode.manual,
+    overlays: const [SystemUiOverlay.top],
+  );
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, this.authApi, this.biometrics});
+  const MyApp({super.key, this.authApi, this.biometrics, this.apiBaseUrl});
 
   final AuthApi? authApi;
   final BiometricUnlock? biometrics;
+  final String? apiBaseUrl;
 
   @override
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   String? _token;
 
-  late final AuthApi _authApi = widget.authApi ?? AuthApi();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    hideAndroidNavigationBar();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      hideAndroidNavigationBar();
+    }
+  }
+
+  late final AuthApi _authApi =
+      widget.authApi ?? AuthApi(baseUrl: widget.apiBaseUrl);
   late final BiometricUnlock _biometrics =
       widget.biometrics ?? BiometricUnlock();
 

@@ -27,11 +27,37 @@ class _DashboardViewState extends State<DashboardView> {
   String? _error;
   bool _loading = true;
   bool _signingOut = false;
+  bool _promptBiometric = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _refreshBiometricPrompt();
+  }
+
+  Future<void> _refreshBiometricPrompt() async {
+    final gate = widget.biometrics;
+    if (gate == null) {
+      return;
+    }
+    final show = await gate.canUse() && !await gate.isEnabled();
+    if (mounted) {
+      setState(() => _promptBiometric = show);
+    }
+  }
+
+  Future<void> _openProfile() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => ProfileView(
+          token: widget.token,
+          authApi: widget.authApi,
+          biometrics: widget.biometrics,
+        ),
+      ),
+    );
+    await _refreshBiometricPrompt();
   }
 
   Future<void> _load() async {
@@ -58,7 +84,10 @@ class _DashboardViewState extends State<DashboardView> {
     }
     setState(() => _signingOut = true);
     await widget.authApi.logout(widget.token);
-    await widget.biometrics?.clear();
+    final biometrics = widget.biometrics;
+    if (biometrics != null && !await biometrics.isEnabled()) {
+      await biometrics.clear();
+    }
     if (!mounted) {
       return;
     }
@@ -106,16 +135,7 @@ class _DashboardViewState extends State<DashboardView> {
                     const Spacer(),
                     IconButton(
                       tooltip: 'Profile',
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (context) => ProfileView(
-                              token: widget.token,
-                              authApi: widget.authApi,
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: _openProfile,
                       icon: const Icon(Icons.person_outline),
                     ),
                     IconButton(
@@ -137,6 +157,10 @@ class _DashboardViewState extends State<DashboardView> {
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                           children: [
+                            if (_promptBiometric) ...[
+                              _BiometricNotice(onSetUp: _openProfile),
+                              const SizedBox(height: 16),
+                            ],
                             _DashboardHeader(home: home),
                             if (home.menu.isNotEmpty) ...[
                               const SizedBox(height: 24),
@@ -157,6 +181,59 @@ class _DashboardViewState extends State<DashboardView> {
                         ),
                       ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BiometricNotice extends StatelessWidget {
+  const _BiometricNotice({required this.onSetUp});
+
+  final VoidCallback onSetUp;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      color: colorScheme.primaryContainer,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        key: const Key('enable-biometric-notice'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: onSetUp,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: Row(
+            children: [
+              Icon(Icons.fingerprint, color: colorScheme.onPrimaryContainer),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Enable biometric sign-in',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Use your fingerprint, face, PIN, or pattern.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: colorScheme.onPrimaryContainer),
             ],
           ),
         ),

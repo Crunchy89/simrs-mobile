@@ -8,15 +8,40 @@ class BiometricUnlock {
       _storage = storage ?? const FlutterSecureStorage();
 
   static const _tokenKey = 'simrs_token';
+  static const _enabledKey = 'simrs_biometric_enabled';
 
   final LocalAuthentication _auth;
   final FlutterSecureStorage _storage;
 
   Future<bool> canUse() async {
     try {
-      return await _auth.isDeviceSupported() && await _auth.canCheckBiometrics;
+      return await _auth.isDeviceSupported();
     } on Object {
       return false;
+    }
+  }
+
+  Future<bool> isEnabled() async {
+    try {
+      if (await _storage.read(key: _enabledKey) == '1') {
+        return true;
+      }
+      return await hasSavedSession();
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    try {
+      if (enabled) {
+        await _storage.write(key: _enabledKey, value: '1');
+        return;
+      }
+      await _storage.delete(key: _enabledKey);
+      await clear();
+    } on Object {
+      return;
     }
   }
 
@@ -29,11 +54,11 @@ class BiometricUnlock {
     }
   }
 
-  Future<bool> confirm() async {
+  Future<bool> confirm({String reason = 'Sign in to SIMRS'}) async {
     try {
       return await _auth.authenticate(
-        localizedReason: 'Sign in to SIMRS',
-        biometricOnly: true,
+        localizedReason: reason,
+        biometricOnly: false,
       );
     } on PlatformException {
       return false;

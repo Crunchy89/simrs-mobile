@@ -28,6 +28,12 @@
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>SIMRS uses Face ID to sign you in.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>SIMRS looks for the hospital server on your Wi-Fi.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_simrs._tcp</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
