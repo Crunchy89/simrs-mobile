@@ -3,6 +3,7 @@ import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
+import 'package:simrs_mobile/widgets/profile_photo.dart';
 
 class DashboardView extends StatefulWidget {
   const DashboardView({
@@ -58,6 +59,10 @@ class _DashboardViewState extends State<DashboardView> {
       ),
     );
     await _refreshBiometricPrompt();
+    final result = await widget.authApi.home(widget.token);
+    if (mounted && result.home != null) {
+      setState(() => _home = result.home);
+    }
   }
 
   Future<void> _load() async {
@@ -136,7 +141,14 @@ class _DashboardViewState extends State<DashboardView> {
                     IconButton(
                       tooltip: 'Profile',
                       onPressed: _openProfile,
-                      icon: const Icon(Icons.person_outline),
+                      icon: ProfilePhoto(
+                        radius: 16,
+                        initials: _initials(home?.firstname, home?.lastname),
+                        photoUrl: profilePhotoUrl(
+                          widget.authApi.baseUrl,
+                          home?.foto ?? '',
+                        ),
+                      ),
                     ),
                     IconButton(
                       key: const Key('sign-out-button'),
@@ -257,7 +269,14 @@ class _DashboardHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'HI ${home.firstname.isNotEmpty ? home.firstname : home.fullName}',
+          'Selamat datang',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+          ),
+        ),
+        Text(
+          '${home.firstname.isNotEmpty ? home.firstname : home.fullName}',
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w700,
             letterSpacing: -0.4,
@@ -509,4 +528,16 @@ IconData _iconFor(String title) {
     return Icons.folder_shared_outlined;
   }
   return Icons.grid_view_outlined;
+}
+
+String _initials(String? first, String? last) {
+  final name = '${first ?? ''} ${last ?? ''}'.trim();
+  if (name.isEmpty) {
+    return '?';
+  }
+  final parts = name
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .take(2);
+  return parts.map((part) => part[0].toUpperCase()).join();
 }

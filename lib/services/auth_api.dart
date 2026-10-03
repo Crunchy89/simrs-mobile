@@ -15,6 +15,7 @@ class StaffProfile {
     required this.phone,
     this.level,
     this.role = '',
+    this.foto = '',
   });
 
   factory StaffProfile.fromJson(Map<String, dynamic> json) {
@@ -28,6 +29,7 @@ class StaffProfile {
       phone: _text(json['nowa']),
       level: json['level'] is num ? (json['level'] as num).toDouble() : null,
       role: _text(json['role']),
+      foto: _text(json['foto']),
     );
   }
 
@@ -40,6 +42,26 @@ class StaffProfile {
   final String phone;
   final double? level;
   final String role;
+  final String foto;
+
+  /// SIMRS stores the filename in users.foto and the file under
+  /// assets/images/users_simrs. Empty means no photo.
+  String? photoUrl(String baseUrl) => profilePhotoUrl(baseUrl, foto);
+
+  StaffProfile copyWith({String? foto}) {
+    return StaffProfile(
+      id: id,
+      firstname: firstname,
+      lastname: lastname,
+      email: email,
+      locationName: locationName,
+      locationCode: locationCode,
+      phone: phone,
+      level: level,
+      role: role,
+      foto: foto ?? this.foto,
+    );
+  }
 
   String get fullName {
     final name = '$firstname $lastname'.trim();
@@ -85,6 +107,17 @@ class HomeEntry {
   final List<HomeEntry> children;
 }
 
+String? profilePhotoUrl(String baseUrl, String foto) {
+  final name = foto.trim();
+  if (name.isEmpty ||
+      name.contains('..') ||
+      name.contains('/') ||
+      name.contains('\\')) {
+    return null;
+  }
+  return menuIconUrl(baseUrl, '/assets/images/users_simrs/$name');
+}
+
 String menuIconUrl(String baseUrl, String icon) {
   if (icon.isEmpty) {
     return '';
@@ -109,6 +142,7 @@ class HomeScreen {
     required this.email,
     required this.locationName,
     required this.locationCode,
+    this.foto = '',
     required this.modules,
     required this.menu,
   });
@@ -123,6 +157,7 @@ class HomeScreen {
       email: _text(json['email']),
       locationName: _text(json['locationname']),
       locationCode: _text(json['locationcode']),
+      foto: _text(json['foto']),
       modules: _entries(json['modules']),
       menu: _entries(json['menu']),
     );
@@ -136,6 +171,7 @@ class HomeScreen {
   final String email;
   final String locationName;
   final String locationCode;
+  final String foto;
   final List<HomeEntry> modules;
   final List<HomeEntry> menu;
 
@@ -185,6 +221,13 @@ class ProfileLoad {
   const ProfileLoad({this.profile, this.message});
 
   final StaffProfile? profile;
+  final String? message;
+}
+
+class PhotoUpload {
+  const PhotoUpload({this.foto, this.message});
+
+  final String? foto;
   final String? message;
 }
 
@@ -300,6 +343,44 @@ class AuthApi {
       return const HomeLoad(message: 'Could not reach the server');
     } on Object {
       return const HomeLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<PhotoUpload> uploadPhoto(
+    String token,
+    List<int> bytes,
+    String filename,
+  ) async {
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$baseUrl/api/me/foto'),
+    );
+    request.headers['Authorization'] = 'Bearer $token';
+    request.files.add(
+      http.MultipartFile.fromBytes('file', bytes, filename: filename),
+    );
+    try {
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      final response = await http.Response.fromStream(streamed);
+      final decoded = jsonDecode(response.body);
+      final foto = decoded is Map ? decoded['foto'] : null;
+      if (response.statusCode == 200 &&
+          decoded is Map &&
+          decoded['berhasil'] == true &&
+          foto is String &&
+          foto.isNotEmpty) {
+        return PhotoUpload(foto: foto);
+      }
+      final message = decoded is Map && decoded['pesan'] is String
+          ? decoded['pesan'] as String
+          : 'Foto gagal diupload';
+      return PhotoUpload(message: message);
+    } on TimeoutException {
+      return const PhotoUpload(message: 'Could not reach the server');
+    } on Object {
+      return const PhotoUpload(message: 'Could not reach the server');
     }
   }
 

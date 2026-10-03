@@ -28,6 +28,10 @@
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>SIMRS uses Face ID to sign you in.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>SIMRS uses the camera to update your profile photo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SIMRS uses your photos to update your profile photo.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>SIMRS looks for the hospital server on your Wi-Fi.</string>
 	<key>NSBonjourServices</key>

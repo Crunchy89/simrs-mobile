@@ -46,7 +46,7 @@ void main() {
 
   testWidgets('Login view shows the API result', (tester) async {
     final api = AuthApi(
-      baseUrl: 'http://localhost:8080',
+      baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
         if (request.url.path == '/api/logout') {
           expect(request.headers['Authorization'], 'Bearer test-token');
@@ -132,7 +132,8 @@ void main() {
     await tester.tap(find.byKey(const Key('sign-in-button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('HI Siti'), findsOneWidget);
+    expect(find.text('Selamat datang'), findsOneWidget);
+    expect(find.text('Siti'), findsOneWidget);
     expect(find.text('Sign in'), findsNothing);
     expect(find.byType(BackButton), findsNothing);
     expect(find.text('RAWAT JALAN'), findsOneWidget);
@@ -149,14 +150,15 @@ void main() {
     await tester.tap(find.byKey(const Key('ios-back-button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('HI Siti'), findsOneWidget);
+    expect(find.text('Selamat datang'), findsOneWidget);
+    expect(find.text('Siti'), findsOneWidget);
     expect(find.text('Pendaftaran'), findsNothing);
 
     await tester.tap(find.byKey(const Key('sign-out-button')));
     await tester.pumpAndSettle();
 
     expect(find.text('Sign in'), findsOneWidget);
-    expect(find.text('HI Siti'), findsNothing);
+    expect(find.text('Selamat datang'), findsNothing);
   });
 
   testWidgets('Login view shows biometrics after they are enabled', (

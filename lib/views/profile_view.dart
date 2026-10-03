@@ -1,7 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
+import 'package:simrs_mobile/views/photo_crop_view.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
+import 'package:simrs_mobile/widgets/profile_photo.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({
@@ -27,6 +32,7 @@ class _ProfileViewState extends State<ProfileView> {
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
   bool _updatingBiometric = false;
+  bool _uploadingPhoto = false;
 
   @override
   void initState() {
@@ -115,6 +121,76 @@ class _ProfileViewState extends State<ProfileView> {
     });
   }
 
+  Future<void> _replacePhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Choose from gallery'),
+                onTap: () => Navigator.pop(context, ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Take a photo'),
+                onTap: () => Navigator.pop(context, ImageSource.camera),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (source == null || !mounted) {
+      return;
+    }
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    final bytes = await picked.readAsBytes();
+    if (!mounted) {
+      return;
+    }
+    final cropped = await Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute<Uint8List>(
+        builder: (context) => PhotoCropView(image: bytes),
+      ),
+    );
+    if (cropped == null || !mounted) {
+      return;
+    }
+    setState(() => _uploadingPhoto = true);
+    final result = await widget.authApi.uploadPhoto(
+      widget.token,
+      cropped,
+      'photo.png',
+    );
+    if (!mounted) {
+      return;
+    }
+    final foto = result.foto;
+    setState(() {
+      _uploadingPhoto = false;
+      if (foto != null) {
+        _profile = _profile?.copyWith(foto: foto);
+      }
+    });
+    final message = foto != null
+        ? 'Foto Profil berhasil diupload'
+        : (result.message ?? 'Foto gagal diupload');
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _signOut() async {
     if (_signingOut) {
       return;
@@ -191,6 +267,11 @@ class _ProfileViewState extends State<ProfileView> {
                               ? _ProfileError(message: _error!, onRetry: _load)
                               : _ProfileCard(
                                   profile: profile,
+                                  photoUrl: profile.photoUrl(
+                                    widget.authApi.baseUrl,
+                                  ),
+                                  uploadingPhoto: _uploadingPhoto,
+                                  onReplacePhoto: _replacePhoto,
                                   signingOut: _signingOut,
                                   onSignOut: _signOut,
                                   showBiometric: _biometricAvailable,
@@ -215,6 +296,9 @@ class _ProfileViewState extends State<ProfileView> {
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({
     required this.profile,
+    required this.photoUrl,
+    required this.uploadingPhoto,
+    required this.onReplacePhoto,
     required this.signingOut,
     required this.onSignOut,
     required this.showBiometric,
@@ -224,6 +308,9 @@ class _ProfileCard extends StatelessWidget {
   });
 
   final StaffProfile profile;
+  final String? photoUrl;
+  final bool uploadingPhoto;
+  final VoidCallback onReplacePhoto;
   final bool signingOut;
   final VoidCallback onSignOut;
   final bool showBiometric;
@@ -264,16 +351,27 @@ class _ProfileCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
-          child: CircleAvatar(
-            radius: 36,
-            backgroundColor: colorScheme.primary,
-            child: Text(
-              profile.initials,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: colorScheme.onPrimary,
-                fontWeight: FontWeight.w700,
+          child: Column(
+            children: [
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  ProfilePhoto(initials: profile.initials, photoUrl: photoUrl),
+                  if (uploadingPhoto)
+                    const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
               ),
-            ),
+              TextButton.icon(
+                key: const Key('change-photo'),
+                onPressed: uploadingPhoto ? null : onReplacePhoto,
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Change photo'),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 20),

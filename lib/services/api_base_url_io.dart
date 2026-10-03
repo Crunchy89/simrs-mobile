@@ -3,16 +3,21 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:nsd/nsd.dart';
+import 'package:simrs_mobile/services/app_env.dart';
 
 String apiBaseUrl() {
+  final fromFile = envApiBaseUrl();
+  if (fromFile != null) {
+    return fromFile;
+  }
   const override = String.fromEnvironment('API_BASE_URL');
   if (override.isNotEmpty) {
     return override;
   }
   if (Platform.isAndroid) {
-    return 'http://10.0.2.2:8080';
+    return 'http://10.0.2.2:4444';
   }
-  return 'http://127.0.0.1:8080';
+  return 'http://127.0.0.1:4444';
 }
 
 /// Finds the SIMRS API announced on the current Wi-Fi.
@@ -20,6 +25,11 @@ String apiBaseUrl() {
 /// Phones cannot use the emulator address 10.0.2.2. The API publishes
 /// `_simrs._tcp` so a device on the same network can use its LAN address.
 Future<String> resolveApiBaseUrl() async {
+  final configured = envApiBaseUrl();
+  if (configured != null) {
+    debugPrint('SIMRS API $configured');
+    return configured;
+  }
   final discovered = await _discoverSimrs();
   if (discovered != null) {
     debugPrint('SIMRS API $discovered');
@@ -71,7 +81,7 @@ Future<String?> _discoverSimrs() async {
 }
 
 String? _serviceUrl(Service service) {
-  final port = service.port ?? 8080;
+  final port = service.port ?? 4444;
   final addresses = service.addresses ?? const <InternetAddress>[];
   for (final address in addresses) {
     if (_usableLanAddress(address)) {

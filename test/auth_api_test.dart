@@ -8,15 +8,12 @@ import 'package:simrs_mobile/services/auth_api.dart';
 void main() {
   test('login posts username and returns the API message', () async {
     final api = AuthApi(
-      baseUrl: 'http://localhost:8080',
+      baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
         expect(request.method, 'POST');
-        expect(request.url.toString(), 'http://localhost:8080/api/login');
+        expect(request.url.toString(), 'http://localhost:4444/api/login');
         return http.Response(
-          jsonEncode({
-            'berhasil': false,
-            'pesan': 'Email atau Password salah',
-          }),
+          jsonEncode({'berhasil': false, 'pesan': 'Email atau Password salah'}),
           401,
         );
       }),
@@ -33,10 +30,10 @@ void main() {
 
   test('current user loads the SIMRS profile with the bearer token', () async {
     final api = AuthApi(
-      baseUrl: 'http://localhost:8080',
+      baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
         expect(request.method, 'GET');
-        expect(request.url.toString(), 'http://localhost:8080/api/me');
+        expect(request.url.toString(), 'http://localhost:4444/api/me');
         expect(request.headers['Authorization'], 'Bearer test-token');
         return http.Response(
           jsonEncode({
@@ -63,9 +60,18 @@ void main() {
 
   test('menu icon urls stay on the API host', () {
     expect(
-      menuIconUrl('http://10.0.2.2:8080', '/assets/images/users/igd.png'),
-      'http://10.0.2.2:8080/assets/images/users/igd.png',
+      menuIconUrl('http://10.0.2.2:4444', '/assets/images/users/igd.png'),
+      'http://10.0.2.2:4444/assets/images/users/igd.png',
     );
-    expect(menuIconUrl('http://10.0.2.2:8080', ''), '');
+    expect(menuIconUrl('http://10.0.2.2:4444', ''), '');
+  });
+
+  test('profile photo uses the SIMRS users_simrs folder', () {
+    expect(
+      profilePhotoUrl('http://192.168.1.6:4444', '040426123.jpg'),
+      'http://192.168.1.6:4444/assets/images/users_simrs/040426123.jpg',
+    );
+    expect(profilePhotoUrl('http://192.168.1.6:4444', ''), isNull);
+    expect(profilePhotoUrl('http://192.168.1.6:4444', '../secret.png'), isNull);
   });
 }
