@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
+import 'package:simrs_mobile/views/help_view.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/profile_photo.dart';
@@ -138,6 +139,29 @@ class _DashboardViewState extends State<DashboardView> {
                 child: Row(
                   children: [
                     const Spacer(),
+                    IconButton(
+                      key: const Key('help-button'),
+                      tooltip: 'Help',
+                      onPressed: () {
+                        final home = _home;
+                        final name = home == null
+                            ? ''
+                            : '${home.firstname} ${home.lastname}'.trim();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (context) => HelpView(
+                              authApi: widget.authApi,
+                              token: widget.token,
+                              senderName: name.isEmpty
+                                  ? (home?.fullName ?? '')
+                                  : name,
+                              senderEmail: home?.email ?? '',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.help_outline_rounded),
+                    ),
                     IconButton(
                       tooltip: 'Profile',
                       onPressed: _openProfile,

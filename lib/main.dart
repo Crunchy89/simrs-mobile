@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,8 +8,10 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:simrs_mobile/services/api_base_url.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
+import 'package:simrs_mobile/services/reset_link.dart';
 import 'package:simrs_mobile/views/dashboard_view.dart';
 import 'package:simrs_mobile/views/login_view.dart';
+import 'package:simrs_mobile/views/reset_password_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,18 +44,46 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   String? _token;
+  String? _resetToken;
+  StreamSubscription<Uri>? _resetLinks;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     hideAndroidNavigationBar();
+    _listenForResetLinks();
   }
 
   @override
   void dispose() {
+    _resetLinks?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Future<void> _listenForResetLinks() async {
+    if (kIsWeb) {
+      return;
+    }
+    try {
+      final links = AppLinks();
+      final initial = await links.getInitialLink();
+      if (initial != null) {
+        _openResetUri(initial);
+      }
+      _resetLinks = links.uriLinkStream.listen(_openResetUri, onError: (_) {});
+    } on Object {
+      // Widget tests have no app-link plugin.
+    }
+  }
+
+  void _openResetUri(Uri uri) {
+    final token = resetTokenFromUri(uri);
+    if (token == null || !mounted) {
+      return;
+    }
+    setState(() => _resetToken = token);
   }
 
   @override
@@ -128,7 +161,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           ),
         ),
       ),
-      home: _token == null
+      home: _resetToken != null
+          ? ResetPasswordView(
+              authApi: _authApi,
+              resetToken: _resetToken!,
+              onBack: () => setState(() => _resetToken = null),
+              onFinished: () => setState(() {
+                _resetToken = null;
+                _token = null;
+              }),
+            )
+          : _token == null
           ? LoginView(
               authApi: _authApi,
               biometrics: _biometrics,

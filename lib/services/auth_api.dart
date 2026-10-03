@@ -22,7 +22,7 @@ class StaffProfile {
     return StaffProfile(
       id: json['id'] is num ? (json['id'] as num).toInt() : 0,
       firstname: _text(json['firstname']),
-      lastname: _text(json['lastname']),
+      lastname: _personName(json['lastname']),
       email: _text(json['email']),
       locationName: _text(json['locationname']),
       locationCode: _text(json['locationcode']),
@@ -48,11 +48,11 @@ class StaffProfile {
   /// assets/images/users_simrs. Empty means no photo.
   String? photoUrl(String baseUrl) => profilePhotoUrl(baseUrl, foto);
 
-  StaffProfile copyWith({String? foto}) {
+  StaffProfile copyWith({String? firstname, String? lastname, String? foto}) {
     return StaffProfile(
       id: id,
-      firstname: firstname,
-      lastname: lastname,
+      firstname: firstname ?? this.firstname,
+      lastname: lastname ?? this.lastname,
       email: email,
       locationName: locationName,
       locationCode: locationCode,
@@ -80,6 +80,14 @@ class StaffProfile {
 }
 
 String _text(Object? value) => value is String ? value.trim() : '';
+
+String _personName(Object? value) {
+  final text = _text(value);
+  if (text.toLowerCase() == 'none') {
+    return '';
+  }
+  return text;
+}
 
 class HomeEntry {
   const HomeEntry({
@@ -153,7 +161,7 @@ class HomeScreen {
       role: _text(json['role']),
       kind: _text(json['kind']),
       firstname: _text(json['firstname']),
-      lastname: _text(json['lastname']),
+      lastname: _personName(json['lastname']),
       email: _text(json['email']),
       locationName: _text(json['locationname']),
       locationCode: _text(json['locationcode']),
@@ -229,6 +237,46 @@ class PhotoUpload {
 
   final String? foto;
   final String? message;
+}
+
+class HistoryEntry {
+  const HistoryEntry({
+    required this.at,
+    required this.locationName,
+    required this.ip,
+    this.menu = '',
+    this.activity = '',
+  });
+
+  factory HistoryEntry.fromJson(Map<String, dynamic> json) {
+    return HistoryEntry(
+      at: _text(json['at']),
+      locationName: _text(json['locationname']),
+      ip: _text(json['ip']),
+      menu: _text(json['menu']),
+      activity: _text(json['activity']),
+    );
+  }
+
+  final String at;
+  final String locationName;
+  final String ip;
+  final String menu;
+  final String activity;
+}
+
+class HistoryLoad {
+  const HistoryLoad({this.items = const [], this.message});
+
+  final List<HistoryEntry> items;
+  final String? message;
+}
+
+class PasswordChange {
+  const PasswordChange({required this.success, required this.message});
+
+  final bool success;
+  final String message;
 }
 
 class AuthApi {
@@ -381,6 +429,260 @@ class AuthApi {
       return const PhotoUpload(message: 'Could not reach the server');
     } on Object {
       return const PhotoUpload(message: 'Could not reach the server');
+    }
+  }
+
+  Future<PasswordChange> requestPasswordReset({required String email}) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/api/forgot-password'),
+            headers: const {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'email': email}),
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      final message = decoded is Map && decoded['pesan'] is String
+          ? decoded['pesan'] as String
+          : 'Reset email gagal dikirim';
+      final success =
+          response.statusCode == 200 &&
+          decoded is Map &&
+          decoded['berhasil'] == true;
+      return PasswordChange(success: success, message: message);
+    } on TimeoutException {
+      return const PasswordChange(
+        success: false,
+        message: 'Could not reach the server',
+      );
+    } on Object {
+      return const PasswordChange(
+        success: false,
+        message: 'Could not reach the server',
+      );
+    }
+  }
+
+  Future<PasswordChange> sendHelp({
+    String? token,
+    required String name,
+    required String email,
+    required String message,
+  }) async {
+    try {
+      final headers = <String, String>{
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      };
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/api/help'),
+            headers: headers,
+            body: jsonEncode({
+              'name': name,
+              'email': email,
+              'message': message,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      final text = decoded is Map && decoded['pesan'] is String
+          ? decoded['pesan'] as String
+          : 'Pesan gagal dikirim';
+      final success =
+          response.statusCode == 200 &&
+          decoded is Map &&
+          decoded['berhasil'] == true;
+      return PasswordChange(success: success, message: text);
+    } on TimeoutException {
+      return const PasswordChange(
+        success: false,
+        message: 'Could not reach the server',
+      );
+    } on Object {
+      return const PasswordChange(
+        success: false,
+        message: 'Could not reach the server',
+      );
+    }
+  }
+
+  Future<PasswordChange> resetPassword({
+    required String token,
+    required String password,
+    required String passwordConfirm,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/api/reset-password'),
+            headers: const {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'token': token,
+              'password': password,
+              'password_confirm': passwordConfirm,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      final message = decoded is Map && decoded['pesan'] is String
+          ? decoded['pesan'] as String
+          : 'Password gagal diubah';
+      final success =
+          response.statusCode == 200 &&
+          decoded is Map &&
+          decoded['berhasil'] == true;
+      return PasswordChange(success: success, message: message);
+    } on TimeoutException {
+      return const PasswordChange(
+        success: false,
+        message: 'Could not reach the server',
+      );
+    } on Object {
+      return const PasswordChange(
+        success: false,
+        message: 'Could not reach the server',
+      );
+    }
+  }
+
+  Future<PasswordChange> updateProfile(
+    String token, {
+    required String firstname,
+    required String lastname,
+    required String password,
+    required String passwordConfirm,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/api/me/profile'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'firstname': firstname,
+              'lastname': lastname,
+              'password': password,
+              'password_confirm': passwordConfirm,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      final message = decoded is Map && decoded['pesan'] is String
+          ? decoded['pesan'] as String
+          : 'Data gagal diubah';
+      final success =
+          response.statusCode == 200 &&
+          decoded is Map &&
+          decoded['berhasil'] == true;
+      return PasswordChange(success: success, message: message);
+    } on TimeoutException {
+      return const PasswordChange(
+        success: false,
+        message: 'Could not reach the server',
+      );
+    } on Object {
+      return const PasswordChange(
+        success: false,
+        message: 'Could not reach the server',
+      );
+    }
+  }
+
+  Future<HistoryLoad> loginHistory(String token) {
+    return _history(token, '/api/me/logins');
+  }
+
+  Future<HistoryLoad> activityHistory(String token) {
+    return _history(token, '/api/me/activity');
+  }
+
+  Future<HistoryLoad> _history(String token, String path) async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$baseUrl$path'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Could not load history';
+        return HistoryLoad(message: message);
+      }
+      final raw = decoded['items'];
+      final items = <HistoryEntry>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              HistoryEntry.fromJson(item)
+            else if (item is Map)
+              HistoryEntry.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return HistoryLoad(items: items);
+    } on TimeoutException {
+      return const HistoryLoad(message: 'Could not reach the server');
+    } on Object {
+      return const HistoryLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<PasswordChange> changePassword(
+    String token, {
+    required String oldPassword,
+    required String password,
+    required String passwordConfirm,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/api/me/password'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'old_password': oldPassword,
+              'password': password,
+              'password_confirm': passwordConfirm,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      final message = decoded is Map && decoded['pesan'] is String
+          ? decoded['pesan'] as String
+          : 'Password gagal diubah';
+      final success =
+          response.statusCode == 200 &&
+          decoded is Map &&
+          decoded['berhasil'] == true;
+      return PasswordChange(success: success, message: message);
+    } on TimeoutException {
+      return const PasswordChange(
+        success: false,
+        message: 'Could not reach the server',
+      );
+    } on Object {
+      return const PasswordChange(
+        success: false,
+        message: 'Could not reach the server',
+      );
     }
   }
 

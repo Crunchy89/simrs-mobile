@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
+import 'package:simrs_mobile/views/change_password_view.dart';
+import 'package:simrs_mobile/views/edit_profile_view.dart';
+import 'package:simrs_mobile/views/history_view.dart';
 import 'package:simrs_mobile/views/photo_crop_view.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
@@ -28,7 +31,6 @@ class _ProfileViewState extends State<ProfileView> {
   StaffProfile? _profile;
   String? _error;
   bool _loading = true;
-  bool _signingOut = false;
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
   bool _updatingBiometric = false;
@@ -191,16 +193,44 @@ class _ProfileViewState extends State<ProfileView> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _signOut() async {
-    if (_signingOut) {
+  Future<void> _editProfile() async {
+    final profile = _profile;
+    if (profile == null) {
       return;
     }
-    setState(() => _signingOut = true);
-    await widget.authApi.logout(widget.token);
-    if (!mounted) {
-      return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (context) => EditProfileView(
+          token: widget.token,
+          authApi: widget.authApi,
+          profile: profile,
+        ),
+      ),
+    );
+    if (saved == true && mounted) {
+      await _load();
     }
-    Navigator.of(context).pop();
+  }
+
+  Future<void> _openChangePassword() {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            ChangePasswordView(token: widget.token, authApi: widget.authApi),
+      ),
+    );
+  }
+
+  Future<void> _openHistory(HistoryKind kind) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => HistoryView(
+          token: widget.token,
+          authApi: widget.authApi,
+          kind: kind,
+        ),
+      ),
+    );
   }
 
   @override
@@ -265,15 +295,19 @@ class _ProfileViewState extends State<ProfileView> {
                                 )
                               : profile == null
                               ? _ProfileError(message: _error!, onRetry: _load)
-                              : _ProfileCard(
+                              : _ProfileSummary(
                                   profile: profile,
                                   photoUrl: profile.photoUrl(
                                     widget.authApi.baseUrl,
                                   ),
                                   uploadingPhoto: _uploadingPhoto,
                                   onReplacePhoto: _replacePhoto,
-                                  signingOut: _signingOut,
-                                  onSignOut: _signOut,
+                                  onEdit: _editProfile,
+                                  onChangePassword: _openChangePassword,
+                                  onLoginHistory: () =>
+                                      _openHistory(HistoryKind.login),
+                                  onActivityHistory: () =>
+                                      _openHistory(HistoryKind.activity),
                                   showBiometric: _biometricAvailable,
                                   biometricEnabled: _biometricEnabled,
                                   biometricBusy: _updatingBiometric,
@@ -293,14 +327,16 @@ class _ProfileViewState extends State<ProfileView> {
   }
 }
 
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({
+class _ProfileSummary extends StatelessWidget {
+  const _ProfileSummary({
     required this.profile,
     required this.photoUrl,
     required this.uploadingPhoto,
     required this.onReplacePhoto,
-    required this.signingOut,
-    required this.onSignOut,
+    required this.onEdit,
+    required this.onChangePassword,
+    required this.onLoginHistory,
+    required this.onActivityHistory,
     required this.showBiometric,
     required this.biometricEnabled,
     required this.biometricBusy,
@@ -311,8 +347,10 @@ class _ProfileCard extends StatelessWidget {
   final String? photoUrl;
   final bool uploadingPhoto;
   final VoidCallback onReplacePhoto;
-  final bool signingOut;
-  final VoidCallback onSignOut;
+  final VoidCallback onEdit;
+  final VoidCallback onChangePassword;
+  final VoidCallback onLoginHistory;
+  final VoidCallback onActivityHistory;
   final bool showBiometric;
   final bool biometricEnabled;
   final bool biometricBusy;
@@ -323,25 +361,19 @@ class _ProfileCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final details = <_ProfileDetail>[
+      _ProfileDetail(Icons.badge_outlined, 'Nama', profile.fullName),
+      _ProfileDetail(
+        Icons.mail_outline,
+        'Email',
+        profile.email.isEmpty ? '-' : profile.email,
+      ),
       if (profile.role.isNotEmpty)
-        _ProfileDetail(Icons.badge_outlined, 'Role', profile.role)
-      else if (profile.level != null)
-        _ProfileDetail(
-          Icons.badge_outlined,
-          'Role',
-          _levelLabel(profile.level!),
-        ),
+        _ProfileDetail(Icons.badge_outlined, 'Role', profile.role),
       if (profile.locationName.isNotEmpty)
         _ProfileDetail(
           Icons.location_on_outlined,
-          'Location name',
+          'Lokasi',
           profile.locationName,
-        ),
-      if (profile.locationCode.isNotEmpty)
-        _ProfileDetail(
-          Icons.tag_outlined,
-          'Location code',
-          profile.locationCode,
         ),
       if (profile.phone.isNotEmpty)
         _ProfileDetail(Icons.phone_outlined, 'WhatsApp', profile.phone),
@@ -351,30 +383,31 @@ class _ProfileCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
-          child: Column(
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  ProfilePhoto(initials: profile.initials, photoUrl: photoUrl),
-                  if (uploadingPhoto)
-                    const SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                ],
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: const Key('change-photo'),
+                  customBorder: const CircleBorder(),
+                  onTap: uploadingPhoto ? null : onReplacePhoto,
+                  child: ProfilePhoto(
+                    initials: profile.initials,
+                    photoUrl: photoUrl,
+                  ),
+                ),
               ),
-              TextButton.icon(
-                key: const Key('change-photo'),
-                onPressed: uploadingPhoto ? null : onReplacePhoto,
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Change photo'),
-              ),
+              if (uploadingPhoto)
+                const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Text(
           profile.fullName,
           textAlign: TextAlign.center,
@@ -383,23 +416,55 @@ class _ProfileCard extends StatelessWidget {
             letterSpacing: -0.4,
           ),
         ),
-        if (profile.email.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(
-            profile.email,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
         for (final detail in details) ...[
           _DetailRow(detail: detail),
-          if (detail != details.last) const SizedBox(height: 12),
+          const SizedBox(height: 12),
         ],
-        const SizedBox(height: 28),
+        const SizedBox(height: 8),
+        FilledButton(
+          key: const Key('edit-profile-button'),
+          onPressed: onEdit,
+          child: const Text('Edit profile'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          key: const Key('open-change-password'),
+          onPressed: onChangePassword,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          child: const Text('Change password'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          key: const Key('login-history-button'),
+          onPressed: onLoginHistory,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          child: const Text('Histori Login'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          key: const Key('activity-history-button'),
+          onPressed: onActivityHistory,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          child: const Text('Catatan Aktifitas'),
+        ),
         if (showBiometric) ...[
+          const SizedBox(height: 8),
           SwitchListTile(
             key: const Key('biometric-switch'),
             contentPadding: EdgeInsets.zero,
@@ -411,19 +476,7 @@ class _ProfileCard extends StatelessWidget {
             value: biometricEnabled,
             onChanged: biometricBusy ? null : onBiometricChanged,
           ),
-          const SizedBox(height: 12),
         ],
-        OutlinedButton(
-          key: const Key('sign-out-button'),
-          onPressed: signingOut ? null : onSignOut,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-          child: const Text('Sign out'),
-        ),
       ],
     );
   }
@@ -447,13 +500,6 @@ class _ProfileError extends StatelessWidget {
   }
 }
 
-String _levelLabel(double level) {
-  if (level == level.roundToDouble()) {
-    return level.toInt().toString();
-  }
-  return level.toString();
-}
-
 class _ProfileDetail {
   const _ProfileDetail(this.icon, this.label, this.value);
 
@@ -471,7 +517,6 @@ class _DetailRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

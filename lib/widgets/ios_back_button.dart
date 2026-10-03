@@ -2,7 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class IosBackButton extends StatelessWidget {
-  const IosBackButton({super.key});
+  const IosBackButton({super.key, this.onPressed});
+
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -11,7 +13,7 @@ class IosBackButton extends StatelessWidget {
       key: const Key('ios-back-button'),
       padding: const EdgeInsets.only(left: 8),
       alignment: Alignment.centerLeft,
-      onPressed: () => Navigator.of(context).maybePop(),
+      onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

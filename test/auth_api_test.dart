@@ -74,4 +74,88 @@ void main() {
     expect(profilePhotoUrl('http://192.168.1.6:4444', ''), isNull);
     expect(profilePhotoUrl('http://192.168.1.6:4444', '../secret.png'), isNull);
   });
+
+  test('password change posts both fields with the bearer token', () async {
+    final api = AuthApi(
+      baseUrl: 'http://localhost:4444',
+      client: MockClient((request) async {
+        expect(request.url.toString(), 'http://localhost:4444/api/me/password');
+        expect(request.headers['Authorization'], 'Bearer test-token');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['old_password'], 'secret0');
+        expect(body['password'], 'secret1');
+        expect(body['password_confirm'], 'secret1');
+        return http.Response(
+          jsonEncode({'berhasil': true, 'pesan': 'Data Berhasil Diubah'}),
+          200,
+        );
+      }),
+    );
+
+    final result = await api.changePassword(
+      'test-token',
+      oldPassword: 'secret0',
+      password: 'secret1',
+      passwordConfirm: 'secret1',
+    );
+    expect(result.success, isTrue);
+    expect(result.message, 'Data Berhasil Diubah');
+  });
+
+  test('profile update posts the SIMRS biodata fields', () async {
+    final api = AuthApi(
+      baseUrl: 'http://localhost:4444',
+      client: MockClient((request) async {
+        expect(request.url.toString(), 'http://localhost:4444/api/me/profile');
+        expect(request.headers['Authorization'], 'Bearer test-token');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['firstname'], 'Siti');
+        expect(body['lastname'], 'Rahma');
+        expect(body['password'], '');
+        expect(body['password_confirm'], '');
+        return http.Response(
+          jsonEncode({'berhasil': true, 'pesan': 'Data Berhasil Diubah'}),
+          200,
+        );
+      }),
+    );
+
+    final result = await api.updateProfile(
+      'test-token',
+      firstname: 'Siti',
+      lastname: 'Rahma',
+      password: '',
+      passwordConfirm: '',
+    );
+    expect(result.success, isTrue);
+    expect(result.message, 'Data Berhasil Diubah');
+  });
+
+  test('forgot password posts the email and returns a reset link', () async {
+    final api = AuthApi(
+      baseUrl: 'http://localhost:4444',
+      client: MockClient((request) async {
+        expect(
+          request.url.toString(),
+          'http://localhost:4444/api/forgot-password',
+        );
+        expect(request.headers.containsKey('Authorization'), isFalse);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['email'], 'user@rsud.local');
+        expect(body.containsKey('password'), isFalse);
+        expect(body.containsKey('reset_url'), isFalse);
+        return http.Response(
+          jsonEncode({
+            'berhasil': true,
+            'pesan': 'Jika email terdaftar, tautan reset telah dikirim.',
+          }),
+          200,
+        );
+      }),
+    );
+
+    final result = await api.requestPasswordReset(email: 'user@rsud.local');
+    expect(result.success, isTrue);
+    expect(result.message, contains('email'));
+  });
 }
