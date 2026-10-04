@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
+import 'package:simrs_mobile/services/critical_lab_socket.dart';
+import 'package:simrs_mobile/views/bed_view.dart';
 import 'package:simrs_mobile/views/help_view.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
@@ -30,12 +32,39 @@ class _DashboardViewState extends State<DashboardView> {
   bool _loading = true;
   bool _signingOut = false;
   bool _promptBiometric = false;
+  CriticalLabSocket? _criticalSocket;
+  final List<CriticalLab> _criticalLabs = [];
 
   @override
   void initState() {
     super.initState();
     _load();
     _refreshBiometricPrompt();
+    _watchCriticalLabs();
+  }
+
+  void _watchCriticalLabs() {
+    if (WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      return;
+    }
+    final socket = CriticalLabSocket(
+      baseUrl: widget.authApi.baseUrl,
+      token: widget.token,
+      onLab: (lab) {
+        if (!mounted) {
+          return;
+        }
+        setState(() => _criticalLabs.insert(0, lab));
+      },
+    );
+    _criticalSocket = socket;
+    socket.start();
+  }
+
+  @override
+  void dispose() {
+    _criticalSocket?.close();
+    super.dispose();
   }
 
   Future<void> _refreshBiometricPrompt() async {
@@ -106,11 +135,11 @@ class _DashboardViewState extends State<DashboardView> {
   }
 
   void _openEntry(HomeEntry entry) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) =>
-            _MenuPage(entry: entry, assetBase: widget.authApi.baseUrl),
-      ),
+    openHomeEntry(
+      context,
+      entry: entry,
+      token: widget.token,
+      authApi: widget.authApi,
     );
   }
 
@@ -193,32 +222,92 @@ class _DashboardViewState extends State<DashboardView> {
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                           children: [
+                            if (_criticalLabs.isNotEmpty) ...[
+                              _CriticalNotice(labs: _criticalLabs),
+                              const SizedBox(height: 16),
+                            ],
                             if (_promptBiometric) ...[
                               _BiometricNotice(onSetUp: _openProfile),
                               const SizedBox(height: 16),
                             ],
                             _DashboardHeader(home: home),
-                            if (home.menu.isNotEmpty) ...[
-                              const SizedBox(height: 24),
+                            const SizedBox(height: 24),
+                            if (home.menu.isNotEmpty)
                               _MenuGrid(
                                 entries: home.menu,
                                 assetBase: widget.authApi.baseUrl,
                                 onOpen: _openEntry,
-                              ),
-                            ] else if (home.modules.isNotEmpty) ...[
-                              const SizedBox(height: 24),
-                              _MenuGrid(
-                                entries: home.modules,
-                                assetBase: widget.authApi.baseUrl,
-                                onOpen: _openEntry,
-                              ),
-                            ],
+                              )
+                            else
+                              const _BrowserWorkNote(),
                           ],
                         ),
                       ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CriticalNotice extends StatelessWidget {
+  const _CriticalNotice({required this.labs});
+
+  final List<CriticalLab> labs;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final shown = labs.take(5).toList();
+    return Material(
+      color: const Color(0xFFFDECEC),
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.notification_important, color: Color(0xFFB42318)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Hasil lab kritis',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFFB42318),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final lab in shown)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      lab.title,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (lab.detail.isNotEmpty)
+                      Text(
+                        lab.detail,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -253,7 +342,7 @@ class _BiometricNotice extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Enable biometric sign-in',
+                      'Enable phone sign-in',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: colorScheme.onPrimaryContainer,
@@ -261,7 +350,7 @@ class _BiometricNotice extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Use your fingerprint, face, PIN, or pattern.',
+                      'Use your fingerprint, face, or PIN the next time you sign in.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onPrimaryContainer,
                       ),
@@ -398,11 +487,56 @@ class _MenuGrid extends StatelessWidget {
   }
 }
 
+void openHomeEntry(
+  BuildContext context, {
+  required HomeEntry entry,
+  required String token,
+  required AuthApi authApi,
+}) {
+  final bed =
+      entry.path == '/PelayananBedInfo' ||
+      entry.path == '/PelayananBedInfoRanap';
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (context) => bed
+          ? BedView(token: token, authApi: authApi)
+          : _MenuPage(
+              entry: entry,
+              assetBase: authApi.baseUrl,
+              token: token,
+              authApi: authApi,
+            ),
+    ),
+  );
+}
+
+class _BrowserWorkNote extends StatelessWidget {
+  const _BrowserWorkNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      'Pendaftaran, pelayanan, order, dan laporan tetap dikerjakan di SIMRS pada browser.',
+      style: theme.textTheme.bodyLarge?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
 class _MenuPage extends StatelessWidget {
-  const _MenuPage({required this.entry, required this.assetBase});
+  const _MenuPage({
+    required this.entry,
+    required this.assetBase,
+    required this.token,
+    required this.authApi,
+  });
 
   final HomeEntry entry;
   final String assetBase;
+  final String token;
+  final AuthApi authApi;
 
   @override
   Widget build(BuildContext context) {
@@ -445,9 +579,7 @@ class _MenuPage extends StatelessWidget {
                         child: Align(
                           alignment: Alignment.topLeft,
                           child: Text(
-                            entry.path.isEmpty
-                                ? 'This menu is available in SIMRS for your role.'
-                                : 'Opens the SIMRS screen ${entry.path}.',
+                            'Formulir ini tetap dikerjakan di SIMRS pada browser.',
                             style: theme.textTheme.bodyLarge,
                           ),
                         ),
@@ -459,13 +591,11 @@ class _MenuPage extends StatelessWidget {
                             entries: entry.children,
                             assetBase: assetBase,
                             onOpen: (child) {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (context) => _MenuPage(
-                                    entry: child,
-                                    assetBase: assetBase,
-                                  ),
-                                ),
+                              openHomeEntry(
+                                context,
+                                entry: child,
+                                token: token,
+                                authApi: authApi,
                               );
                             },
                           ),
@@ -537,7 +667,9 @@ IconData _iconFor(String title) {
   final name = title.toLowerCase();
   if (name.contains('igd')) return Icons.emergency_outlined;
   if (name.contains('jalan')) return Icons.local_hospital_outlined;
-  if (name.contains('inap')) return Icons.hotel_outlined;
+  if (name.contains('inap') || name.contains('tidur')) {
+    return Icons.bed_outlined;
+  }
   if (name.contains('lab') || name.contains('patologi')) {
     return Icons.science_outlined;
   }

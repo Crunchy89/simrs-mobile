@@ -89,6 +89,41 @@ String _personName(Object? value) {
   return text;
 }
 
+class BedRoom {
+  const BedRoom({
+    required this.name,
+    required this.classroom,
+    required this.total,
+    required this.empty,
+    required this.filled,
+  });
+
+  factory BedRoom.fromJson(Map<String, dynamic> json) {
+    return BedRoom(
+      name: _text(json['name']),
+      classroom: _text(json['classroom']),
+      total: _count(json['total']),
+      empty: _count(json['empty']),
+      filled: _count(json['filled']),
+    );
+  }
+
+  final String name;
+  final String classroom;
+  final int total;
+  final int empty;
+  final int filled;
+}
+
+class BedLoad {
+  const BedLoad({this.rooms = const [], this.message});
+
+  final List<BedRoom> rooms;
+  final String? message;
+}
+
+int _count(Object? value) => value is num ? value.toInt() : 0;
+
 class HomeEntry {
   const HomeEntry({
     required this.id,
@@ -596,6 +631,41 @@ class AuthApi {
         success: false,
         message: 'Could not reach the server',
       );
+    }
+  }
+
+  Future<BedLoad> beds(String token) async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$baseUrl/api/beds'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Tempat tidur gagal dimuat';
+        return BedLoad(message: message);
+      }
+      final raw = decoded['rooms'];
+      final rooms = <BedRoom>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              BedRoom.fromJson(item)
+            else if (item is Map)
+              BedRoom.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return BedLoad(rooms: rooms);
+    } on TimeoutException {
+      return const BedLoad(message: 'Could not reach the server');
+    } on Object {
+      return const BedLoad(message: 'Could not reach the server');
     }
   }
 

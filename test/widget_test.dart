@@ -29,6 +29,9 @@ class _EnabledBiometrics extends _IdleBiometrics {
 
   @override
   Future<bool> hasSavedSession() async => true;
+
+  @override
+  Future<DeviceSignIn> activeSignIn() async => DeviceSignIn.fingerprint;
 }
 
 void main() {
@@ -40,7 +43,7 @@ void main() {
     await tester.tap(find.byKey(const Key('sign-in-button')));
     await tester.pump();
 
-    expect(find.text('Enter your username'), findsOneWidget);
+    expect(find.text('Enter your email'), findsOneWidget);
     expect(find.text('Enter your password'), findsOneWidget);
   });
 
@@ -52,6 +55,23 @@ void main() {
           expect(request.headers['Authorization'], 'Bearer test-token');
           return http.Response(
             jsonEncode({'berhasil': true, 'pesan': 'Anda telah keluar'}),
+            200,
+          );
+        }
+        if (request.url.path == '/api/beds') {
+          expect(request.headers['Authorization'], 'Bearer test-token');
+          return http.Response(
+            jsonEncode({
+              'rooms': [
+                {
+                  'name': 'Anggrek',
+                  'classroom': 'Kelas 1',
+                  'total': 10,
+                  'empty': 2,
+                  'filled': 8,
+                },
+              ],
+            }),
             200,
           );
         }
@@ -76,16 +96,9 @@ void main() {
               ],
               'menu': [
                 {
-                  'id': 'rawat-jalan',
-                  'title': 'Rawat Jalan',
-                  'path': '/RawatJalan',
-                  'children': [
-                    {
-                      'id': 'pendaftaran',
-                      'title': 'Pendaftaran',
-                      'path': '/RawatJalan',
-                    },
-                  ],
+                  'id': 'tempat-tidur',
+                  'title': 'Tempat Tidur',
+                  'path': '/PelayananBedInfo',
                 },
               ],
             }),
@@ -138,12 +151,14 @@ void main() {
     expect(find.byType(BackButton), findsNothing);
     expect(find.text('RAWAT JALAN'), findsOneWidget);
     expect(find.text('Poli Umum'), findsOneWidget);
-    expect(find.text('Rawat Jalan'), findsWidgets);
+    expect(find.text('Tempat Tidur'), findsOneWidget);
+    expect(find.text('Rawat Jalan'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('menu-rawat-jalan')));
+    await tester.tap(find.byKey(const Key('menu-tempat-tidur')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pendaftaran'), findsOneWidget);
+    expect(find.text('Anggrek'), findsOneWidget);
+    expect(find.text('Kelas 1'), findsOneWidget);
     expect(find.text('Back'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
 
@@ -152,7 +167,7 @@ void main() {
 
     expect(find.text('Selamat datang'), findsOneWidget);
     expect(find.text('Siti'), findsOneWidget);
-    expect(find.text('Pendaftaran'), findsNothing);
+    expect(find.text('Anggrek'), findsNothing);
 
     await tester.tap(find.byKey(const Key('sign-out-button')));
     await tester.pumpAndSettle();
@@ -169,7 +184,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('biometric-button')), findsOneWidget);
-    expect(find.text('Sign in with fingerprint or PIN'), findsOneWidget);
+    expect(find.byKey(const Key('sign-in-button')), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.byIcon(Icons.fingerprint), findsOneWidget);
+    expect(find.byKey(const Key('password-field')), findsNothing);
+    expect(find.byKey(const Key('forgot-password-button')), findsNothing);
   });
 }

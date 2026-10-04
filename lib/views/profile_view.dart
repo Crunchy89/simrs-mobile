@@ -79,19 +79,19 @@ class _ProfileViewState extends State<ProfileView> {
 
     setState(() => _updatingBiometric = true);
     final confirmed = await gate.confirm(
-      reason:
-          'Confirm your fingerprint, face, PIN, or pattern to enable sign-in',
+      reason: 'Confirm your fingerprint, face, or PIN to enable sign-in',
     );
     if (!mounted) {
       return;
     }
-    if (!confirmed) {
+    if (confirmed != UnlockResult.success) {
       setState(() => _updatingBiometric = false);
+      final message = confirmed == UnlockResult.needsSetup
+          ? 'Turn on a fingerprint, face recognition, or PIN in your phone settings, then try again'
+          : 'Phone lock was not confirmed';
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Device lock was not confirmed')),
-        );
+        ..showSnackBar(SnackBar(content: Text(message)));
       return;
     }
     await gate.setEnabled(true);
@@ -469,9 +469,9 @@ class _ProfileSummary extends StatelessWidget {
             key: const Key('biometric-switch'),
             contentPadding: EdgeInsets.zero,
             secondary: Icon(Icons.fingerprint, color: colorScheme.primary),
-            title: const Text('Biometric sign-in'),
+            title: const Text('Phone sign-in'),
             subtitle: const Text(
-              'Asks for your fingerprint, face, PIN, or pattern.',
+              'Uses the fingerprint, face recognition, or PIN on this phone.',
             ),
             value: biometricEnabled,
             onChanged: biometricBusy ? null : onBiometricChanged,
