@@ -189,7 +189,7 @@ void main() {
 
     expect(find.text('Andi'), findsOneWidget);
     expect(find.textContaining('RM001'), findsOneWidget);
-    expect(find.text('Back'), findsOneWidget);
+    expect(find.byKey(const Key('ios-back-button')), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
 
     await tester.tap(find.byKey(const Key('ios-back-button')));
