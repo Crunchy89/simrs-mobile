@@ -367,16 +367,6 @@ class _ProfileSummary extends StatelessWidget {
         'Email',
         profile.email.isEmpty ? '-' : profile.email,
       ),
-      if (profile.role.isNotEmpty)
-        _ProfileDetail(Icons.badge_outlined, 'Role', profile.role),
-      if (profile.locationName.isNotEmpty)
-        _ProfileDetail(
-          Icons.location_on_outlined,
-          'Lokasi',
-          profile.locationName,
-        ),
-      if (profile.phone.isNotEmpty)
-        _ProfileDetail(Icons.phone_outlined, 'WhatsApp', profile.phone),
     ];
 
     return Column(

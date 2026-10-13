@@ -3,10 +3,13 @@ import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/services/critical_lab_socket.dart';
 import 'package:simrs_mobile/views/bed_view.dart';
+import 'package:simrs_mobile/views/doctor_histori_pelayanan_view.dart';
+import 'package:simrs_mobile/views/doctor_patients_view.dart';
 import 'package:simrs_mobile/views/help_view.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/profile_photo.dart';
+import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
 class DashboardView extends StatefulWidget {
   const DashboardView({
@@ -223,7 +226,11 @@ class _DashboardViewState extends State<DashboardView> {
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                           children: [
                             if (_criticalLabs.isNotEmpty) ...[
-                              _CriticalNotice(labs: _criticalLabs),
+                              _CriticalNotice(
+                                labs: _criticalLabs,
+                                token: widget.token,
+                                authApi: widget.authApi,
+                              ),
                               const SizedBox(height: 16),
                             ],
                             if (_promptBiometric) ...[
@@ -231,11 +238,16 @@ class _DashboardViewState extends State<DashboardView> {
                               const SizedBox(height: 16),
                             ],
                             _DashboardHeader(home: home),
+                            if (home.patients != null) ...[
+                              const SizedBox(height: 20),
+                              _PatientSummary(counts: home.patients!),
+                            ],
                             const SizedBox(height: 24),
                             if (home.menu.isNotEmpty)
                               _MenuGrid(
                                 entries: home.menu,
                                 assetBase: widget.authApi.baseUrl,
+                                counts: home.patients,
                                 onOpen: _openEntry,
                               )
                             else
@@ -253,9 +265,15 @@ class _DashboardViewState extends State<DashboardView> {
 }
 
 class _CriticalNotice extends StatelessWidget {
-  const _CriticalNotice({required this.labs});
+  const _CriticalNotice({
+    required this.labs,
+    required this.token,
+    required this.authApi,
+  });
 
   final List<CriticalLab> labs;
+  final String token;
+  final AuthApi authApi;
 
   @override
   Widget build(BuildContext context) {
@@ -284,27 +302,59 @@ class _CriticalNotice extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 4),
+            Text(
+              'Ketuk untuk melihat histori pelayanan (hanya data)',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: const Color(0xFFB42318),
+              ),
+            ),
             const SizedBox(height: 8),
             for (final lab in shown)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      lab.title,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: lab.patientId.isEmpty
+                      ? null
+                      : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => DoctorHistoriPelayananView(
+                                token: token,
+                                authApi: authApi,
+                                patientId: lab.patientId,
+                                patientName: lab.patient,
+                              ),
+                            ),
+                          );
+                        },
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    if (lab.detail.isNotEmpty)
-                      Text(
-                        lab.detail,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          lab.title,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                  ],
+                        if (lab.detail.isNotEmpty)
+                          Text(
+                            lab.detail,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -375,8 +425,6 @@ class _DashboardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final role = home.role.isNotEmpty ? home.role : 'Level ${home.level}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,39 +437,95 @@ class _DashboardHeader extends StatelessWidget {
           ),
         ),
         Text(
-          '${home.firstname.isNotEmpty ? home.firstname : home.fullName}',
+          home.firstname.isNotEmpty ? home.firstname : home.fullName,
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w700,
             letterSpacing: -0.4,
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          role,
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: colorScheme.primary,
-            fontWeight: FontWeight.w600,
+      ],
+    );
+  }
+}
+
+class _PatientSummary extends StatelessWidget {
+  const _PatientSummary({required this.counts});
+
+  final PatientCounts counts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Material(
+      color: colorScheme.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Pasien',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${counts.active}',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _CountChip(label: 'IGD', value: counts.igd),
+                const SizedBox(width: 8),
+                _CountChip(label: 'Rajal', value: counts.rajal),
+                const SizedBox(width: 8),
+                _CountChip(label: 'Ranap', value: counts.ranap),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CountChip extends StatelessWidget {
+  const _CountChip({required this.label, required this.value});
+
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primaryContainer.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            children: [
+              Text(
+                '$value',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(label, style: theme.textTheme.bodySmall),
+            ],
           ),
         ),
-        if (home.locationName.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            home.locationName,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        if (home.isDoctorDashboard) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Doctor dashboard for today\'s visits, visite, and procedures.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
@@ -431,11 +535,13 @@ class _MenuGrid extends StatelessWidget {
     required this.entries,
     required this.assetBase,
     required this.onOpen,
+    this.counts,
   });
 
   final List<HomeEntry> entries;
   final String assetBase;
   final ValueChanged<HomeEntry> onOpen;
+  final PatientCounts? counts;
 
   @override
   Widget build(BuildContext context) {
@@ -447,7 +553,7 @@ class _MenuGrid extends StatelessWidget {
         crossAxisCount: 2,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        childAspectRatio: 0.92,
+        childAspectRatio: 1.05,
       ),
       itemBuilder: (context, index) {
         final entry = entries[index];
@@ -477,6 +583,15 @@ class _MenuGrid extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleSmall
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
+                  if (_menuCount(entry, counts) != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '${_menuCount(entry, counts)} pasien',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -487,25 +602,59 @@ class _MenuGrid extends StatelessWidget {
   }
 }
 
+int? _menuCount(HomeEntry entry, PatientCounts? counts) {
+  if (counts == null) {
+    return null;
+  }
+  switch (entry.id) {
+    case 'igd':
+      return counts.igd;
+    case 'rajal':
+      return counts.rajal;
+    case 'ranap':
+      return counts.ranap;
+    default:
+      return null;
+  }
+}
+
 void openHomeEntry(
   BuildContext context, {
   required HomeEntry entry,
   required String token,
   required AuthApi authApi,
 }) {
+  final doctorArea = switch (entry.path) {
+    '/doctor/igd' => 'igd',
+    '/doctor/rajal' => 'rajal',
+    '/doctor/ranap' => 'ranap',
+    '/doctor/pulang' => 'pulang',
+    _ => null,
+  };
   final bed =
       entry.path == '/PelayananBedInfo' ||
       entry.path == '/PelayananBedInfoRanap';
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (context) => bed
-          ? BedView(token: token, authApi: authApi)
-          : _MenuPage(
-              entry: entry,
-              assetBase: authApi.baseUrl,
-              token: token,
-              authApi: authApi,
-            ),
+      builder: (context) {
+        if (doctorArea != null) {
+          return DoctorPatientsView(
+            token: token,
+            authApi: authApi,
+            area: doctorArea,
+            title: entry.title,
+          );
+        }
+        if (bed) {
+          return BedView(token: token, authApi: authApi);
+        }
+        return _MenuPage(
+          entry: entry,
+          assetBase: authApi.baseUrl,
+          token: token,
+          authApi: authApi,
+        );
+      },
     ),
   );
 }
@@ -543,66 +692,68 @@ class _MenuPage extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              colorScheme.primaryContainer.withValues(alpha: 0.45),
-              const Color(0xFFF4F6F5),
-            ],
+    return SwipeBackScope(
+      child: Scaffold(
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                colorScheme.primaryContainer.withValues(alpha: 0.45),
+                const Color(0xFFF4F6F5),
+              ],
+            ),
           ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              SizedBox(
-                height: 48,
-                child: NavigationToolbar(
-                  leading: const IosBackButton(),
-                  middle: Text(
-                    entry.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+          child: SafeArea(
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 48,
+                  child: NavigationToolbar(
+                    leading: const IosBackButton(),
+                    middle: Text(
+                      entry.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: entry.children.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Align(
-                          alignment: Alignment.topLeft,
-                          child: Text(
-                            'Formulir ini tetap dikerjakan di SIMRS pada browser.',
-                            style: theme.textTheme.bodyLarge,
+                Expanded(
+                  child: entry.children.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: Text(
+                              'Formulir ini tetap dikerjakan di SIMRS pada browser.',
+                              style: theme.textTheme.bodyLarge,
+                            ),
                           ),
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                          children: [
+                            _MenuGrid(
+                              entries: entry.children,
+                              assetBase: assetBase,
+                              onOpen: (child) {
+                                openHomeEntry(
+                                  context,
+                                  entry: child,
+                                  token: token,
+                                  authApi: authApi,
+                                );
+                              },
+                            ),
+                          ],
                         ),
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                        children: [
-                          _MenuGrid(
-                            entries: entry.children,
-                            assetBase: assetBase,
-                            onOpen: (child) {
-                              openHomeEntry(
-                                context,
-                                entry: child,
-                                token: token,
-                                authApi: authApi,
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -665,6 +816,7 @@ class _DashboardMessage extends StatelessWidget {
 
 IconData _iconFor(String title) {
   final name = title.toLowerCase();
+  if (name.contains('pulang')) return Icons.logout_outlined;
   if (name.contains('igd')) return Icons.emergency_outlined;
   if (name.contains('jalan')) return Icons.local_hospital_outlined;
   if (name.contains('inap') || name.contains('tidur')) {

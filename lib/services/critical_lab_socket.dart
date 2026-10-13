@@ -5,34 +5,40 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 class CriticalLab {
   const CriticalLab({
+    required this.patientId,
     required this.patient,
     required this.exam,
     required this.item,
     required this.result,
     required this.unit,
     required this.place,
+    required this.order,
     required this.at,
   });
 
   factory CriticalLab.fromJson(Map<String, dynamic> json) {
     String text(Object? value) => value is String ? value.trim() : '';
     return CriticalLab(
+      patientId: text(json['pasienid']),
       patient: text(json['patient']),
       exam: text(json['exam']),
       item: text(json['item']),
       result: text(json['result']),
       unit: text(json['unit']),
       place: text(json['place']),
+      order: text(json['order']),
       at: text(json['at']),
     );
   }
 
+  final String patientId;
   final String patient;
   final String exam;
   final String item;
   final String result;
   final String unit;
   final String place;
+  final String order;
   final String at;
 
   String get title {

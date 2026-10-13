@@ -1,0 +1,634 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:simrs_mobile/services/auth_api.dart';
+import 'package:simrs_mobile/views/doctor_patient_detail_view.dart';
+import 'package:simrs_mobile/widgets/ios_back_button.dart';
+import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
+
+class DoctorPatientsView extends StatefulWidget {
+  const DoctorPatientsView({
+    super.key,
+    required this.token,
+    required this.authApi,
+    required this.area,
+    required this.title,
+  });
+
+  final String token;
+  final AuthApi authApi;
+  final String area;
+  final String title;
+
+  @override
+  State<DoctorPatientsView> createState() => _DoctorPatientsViewState();
+}
+
+class _DoctorPatientsViewState extends State<DoctorPatientsView> {
+  final _scroll = ScrollController();
+  final List<DoctorPatient> _items = [];
+  String? _error;
+  bool _loading = true;
+  bool _loadingMore = false;
+  int _page = 0;
+  int _total = 0;
+  bool _hasMore = true;
+
+  String _norm = '';
+  String _patientName = '';
+  DateTimeRange? _dateRange;
+
+  static const _pageSize = 20;
+
+  /// RME IGD/Rajal/Pulang default to today; Ranap stays open (status RAWAT).
+  bool get _defaultsToToday => widget.area != 'ranap';
+
+  DateTimeRange get _todayRange {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    return DateTimeRange(start: day, end: day);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_defaultsToToday) {
+      _dateRange = _todayRange;
+    }
+    _scroll.addListener(_onScroll);
+    _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool get _isTodayOnly {
+    if (_dateRange == null) {
+      return false;
+    }
+    final today = _todayRange;
+    return _dateRange!.start == today.start && _dateRange!.end == today.end;
+  }
+
+  bool get _hasExtraFilter =>
+      _norm.trim().isNotEmpty ||
+      _patientName.trim().isNotEmpty ||
+      (_dateRange != null && !_defaultsToToday) ||
+      (_dateRange != null && _defaultsToToday && !_isTodayOnly) ||
+      (_dateRange == null && _defaultsToToday);
+
+  String get _dateFrom =>
+      _dateRange == null ? '' : _fmt(_dateRange!.start);
+
+  String get _dateTo => _dateRange == null ? '' : _fmt(_dateRange!.end);
+
+  String _fmt(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+
+  void _resetFilters() {
+    setState(() {
+      _norm = '';
+      _patientName = '';
+      _dateRange = _defaultsToToday ? _todayRange : null;
+    });
+  }
+
+  void _onScroll() {
+    if (!_hasMore || _loadingMore || _loading) {
+      return;
+    }
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 200) {
+      _load();
+    }
+  }
+
+  Future<void> _load({bool reset = false}) async {
+    if (reset) {
+      setState(() {
+        _loading = true;
+        _error = null;
+        _page = 0;
+        _total = 0;
+        _hasMore = true;
+        _items.clear();
+      });
+    } else {
+      if (!_hasMore || _loadingMore) {
+        return;
+      }
+      setState(() => _loadingMore = true);
+    }
+
+    final nextPage = _page + 1;
+    final result = await widget.authApi.doctorPatients(
+      widget.token,
+      widget.area,
+      page: nextPage,
+      limit: _pageSize,
+      norm: _norm,
+      patientName: _patientName,
+      dateFrom: _dateFrom,
+      dateTo: _dateTo,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _loading = false;
+      _loadingMore = false;
+      if (result.message != null) {
+        _error = result.message;
+        return;
+      }
+      _error = null;
+      _page = result.page;
+      _total = result.total;
+      _hasMore = result.hasMore;
+      _items.addAll(result.items);
+    });
+  }
+
+  Future<void> _openSearch() async {
+    final normCtrl = TextEditingController(text: _norm);
+    final nameCtrl = TextEditingController(text: _patientName);
+    var range = _dateRange;
+
+    final applied = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final bottom = MediaQuery.viewInsetsOf(context).bottom;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + bottom),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Pencarian Pasien',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Filter RME: No. RM, nama, tanggal pelayanan',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const Key('doctor-patient-norm'),
+                    controller: normCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'No. Rekam Medis (NORM)',
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    textInputAction: TextInputAction.next,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('doctor-patient-name'),
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Pasien',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                    textInputAction: TextInputAction.done,
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      key: const Key('doctor-patient-date'),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: () async {
+                        final now = DateTime.now();
+                        final picked = await showDateRangePicker(
+                          context: context,
+                          firstDate: DateTime(now.year - 5),
+                          lastDate: DateTime(now.year + 1),
+                          initialDateRange: range ?? _todayRange,
+                        );
+                        if (picked != null) {
+                          setModalState(() => range = picked);
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: Text(
+                        range == null
+                            ? (widget.area == 'ranap'
+                                  ? 'Semua tanggal masuk'
+                                  : 'Pilih Tanggal Pelayanan')
+                            : '${_fmt(range!.start)} — ${_fmt(range!.end)}',
+                      ),
+                    ),
+                  ),
+                  if (range != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => setModalState(() {
+                          range = _defaultsToToday ? _todayRange : null;
+                        }),
+                        child: Text(
+                          _defaultsToToday
+                              ? 'Kembali ke hari ini'
+                              : 'Hapus tanggal',
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: () {
+                              _resetFilters();
+                              Navigator.pop(context, true);
+                            },
+                            child: const Text('Reset'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: FilledButton(
+                            key: const Key('doctor-patient-search-submit'),
+                            style: FilledButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _norm = normCtrl.text.trim();
+                                _patientName = nameCtrl.text.trim();
+                                _dateRange = range;
+                              });
+                              Navigator.pop(context, true);
+                            },
+                            child: const Text('Cari'),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    normCtrl.dispose();
+    nameCtrl.dispose();
+    if (applied == true) {
+      await _load(reset: true);
+    }
+  }
+
+  void _openDetail(DoctorPatient patient) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DoctorPatientDetailView(
+          token: widget.token,
+          authApi: widget.authApi,
+          patient: patient,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return SwipeBackScope(
+      child: Scaffold(
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                colorScheme.primaryContainer.withValues(alpha: 0.45),
+                const Color(0xFFF4F6F5),
+              ],
+            ),
+          ),
+          child: SafeArea(
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 48,
+                  child: NavigationToolbar(
+                    leading: const IosBackButton(),
+                    middle: Text(
+                      widget.title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    trailing: IconButton(
+                      key: const Key('doctor-patient-search'),
+                      tooltip: 'Pencarian',
+                      onPressed: _openSearch,
+                      icon: Badge(
+                        isLabelVisible: _hasExtraFilter,
+                        smallSize: 8,
+                        child: const Icon(Icons.search),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          () {
+                            final scope = switch (widget.area) {
+                              'ranap' => _dateRange == null
+                                  ? 'Pasien aktif (RAWAT)'
+                                  : 'Filter tanggal masuk',
+                              'pulang' => _isTodayOnly
+                                  ? 'Pulang hari ini'
+                                  : 'Filter tanggal pulang',
+                              _ => _isTodayOnly
+                                  ? 'Hari ini'
+                                  : 'Filter tanggal',
+                            };
+                            return _hasExtraFilter
+                                ? '$scope · filter aktif · $_total'
+                                : '$scope · $_total pasien';
+                          }(),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      if (_hasExtraFilter)
+                        TextButton(
+                          onPressed: () {
+                            _resetFilters();
+                            _load(reset: true);
+                          },
+                          child: const Text('Reset filter'),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _error != null && _items.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_error!, textAlign: TextAlign.center),
+                                const SizedBox(height: 16),
+                                FilledButton(
+                                  onPressed: () => _load(reset: true),
+                                  child: const Text('Try again'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : RefreshIndicator(
+                          onRefresh: () => _load(reset: true),
+                          child: _items.isEmpty
+                              ? ListView(
+                                  children: const [
+                                    SizedBox(height: 80),
+                                    Center(child: Text('Belum ada pasien.')),
+                                  ],
+                                )
+                              : ListView.separated(
+                                  controller: _scroll,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    8,
+                                    20,
+                                    32,
+                                  ),
+                                  itemCount: _items.length + (_hasMore ? 1 : 0),
+                                  separatorBuilder: (context, index) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    if (index >= _items.length) {
+                                      return const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                        child: Center(
+                                          child: CircularProgressIndicator(),
+                                        ),
+                                      );
+                                    }
+                                    final patient = _items[index];
+                                    final name = patient.patientName.isEmpty
+                                        ? 'Pasien'
+                                        : patient.patientName;
+                                    final parts = name
+                                        .trim()
+                                        .split(RegExp(r'\s+'))
+                                        .where((p) => p.isNotEmpty)
+                                        .toList();
+                                    final initials = parts.isEmpty
+                                        ? 'P'
+                                        : parts.length == 1
+                                        ? parts.first
+                                              .substring(0, 1)
+                                              .toUpperCase()
+                                        : (parts.first.substring(0, 1) +
+                                                  parts.last.substring(0, 1))
+                                              .toUpperCase();
+                                    return Material(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(16),
+                                        onTap: () => _openDetail(patient),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(14),
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
+                                            border: Border.all(
+                                              color: colorScheme.outlineVariant
+                                                  .withValues(alpha: 0.55),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              CircleAvatar(
+                                                radius: 22,
+                                                backgroundColor: colorScheme
+                                                    .primaryContainer,
+                                                foregroundColor: colorScheme
+                                                    .onPrimaryContainer,
+                                                child: Text(
+                                                  initials,
+                                                  style: theme
+                                                      .textTheme
+                                                      .titleSmall
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      name,
+                                                      style: theme
+                                                          .textTheme
+                                                          .titleMedium
+                                                          ?.copyWith(
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                          ),
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    Text(
+                                                      [
+                                                        if (patient
+                                                            .patientId
+                                                            .isNotEmpty)
+                                                          'RM ${patient.patientId}',
+                                                        if (patient
+                                                            .place
+                                                            .isNotEmpty)
+                                                          patient.place,
+                                                        if (patient
+                                                            .gender
+                                                            .isNotEmpty)
+                                                          patient.gender,
+                                                      ].join(' · '),
+                                                      style: theme
+                                                          .textTheme
+                                                          .bodyMedium
+                                                          ?.copyWith(
+                                                            color: colorScheme
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                    ),
+                                                    if (patient
+                                                            .payment
+                                                            .isNotEmpty ||
+                                                        patient
+                                                            .status
+                                                            .isNotEmpty ||
+                                                        patient
+                                                            .at
+                                                            .isNotEmpty) ...[
+                                                      const SizedBox(height: 8),
+                                                      Wrap(
+                                                        spacing: 6,
+                                                        runSpacing: 6,
+                                                        children: [
+                                                          if (patient
+                                                              .status
+                                                              .isNotEmpty)
+                                                            _InfoPill(
+                                                              patient.status,
+                                                            ),
+                                                          if (patient
+                                                              .payment
+                                                              .isNotEmpty)
+                                                            _InfoPill(
+                                                              patient.payment,
+                                                            ),
+                                                          if (patient
+                                                              .at
+                                                              .isNotEmpty)
+                                                            _InfoPill(
+                                                              patient.at,
+                                                            ),
+                                                        ],
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                              ),
+                                              Icon(
+                                                Icons.chevron_right,
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoPill extends StatelessWidget {
+  const _InfoPill(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF2F6),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}

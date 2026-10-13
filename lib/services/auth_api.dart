@@ -175,6 +175,275 @@ String menuIconUrl(String baseUrl, String icon) {
   return '$base$path';
 }
 
+class PatientCounts {
+  const PatientCounts({
+    this.igd = 0,
+    this.rajal = 0,
+    this.ranap = 0,
+    this.active = 0,
+  });
+
+  factory PatientCounts.fromJson(Map<String, dynamic> json) {
+    return PatientCounts(
+      igd: _count(json['igd']),
+      rajal: _count(json['rajal']),
+      ranap: _count(json['ranap']),
+      active: _count(json['active']),
+    );
+  }
+
+  final int igd;
+  final int rajal;
+  final int ranap;
+  final int active;
+}
+
+class DoctorPatient {
+  const DoctorPatient({
+    required this.id,
+    required this.patientName,
+    required this.patientId,
+    required this.gender,
+    required this.place,
+    required this.payment,
+    required this.status,
+    required this.at,
+    this.journal = '',
+    required this.area,
+  });
+
+  factory DoctorPatient.fromJson(Map<String, dynamic> json) {
+    return DoctorPatient(
+      id: json['id'] is num ? (json['id'] as num).toInt() : 0,
+      patientName: _text(json['patientname']),
+      patientId: _text(json['pasienid']),
+      gender: _text(json['gender']),
+      place: _text(json['place']),
+      payment: _text(json['payment']),
+      status: _text(json['status']),
+      at: _text(json['at']),
+      journal: _text(json['journalnumber']),
+      area: _text(json['area']),
+    );
+  }
+
+  final int id;
+  final String patientName;
+  final String patientId;
+  final String gender;
+  final String place;
+  final String payment;
+  final String status;
+  final String at;
+  final String journal;
+  final String area;
+}
+
+class DoctorPatientLoad {
+  const DoctorPatientLoad({
+    this.items = const [],
+    this.page = 1,
+    this.limit = 20,
+    this.total = 0,
+    this.message,
+  });
+
+  final List<DoctorPatient> items;
+  final int page;
+  final int limit;
+  final int total;
+  final String? message;
+
+  bool get hasMore => page * limit < total;
+}
+
+class DoctorRecord {
+  const DoctorRecord({
+    required this.id,
+    required this.title,
+    this.subtitle = '',
+    this.at = '',
+    this.body = '',
+    this.meta = '',
+    this.url = '',
+    this.format = '',
+  });
+
+  factory DoctorRecord.fromJson(Map<String, dynamic> json) {
+    return DoctorRecord(
+      id: json['id'] is num ? (json['id'] as num).toInt() : 0,
+      title: _text(json['title']),
+      subtitle: _text(json['subtitle']),
+      at: _text(json['at']),
+      body: _text(json['body']),
+      meta: _text(json['meta']),
+      url: _text(json['url']),
+      format: _text(json['format']),
+    );
+  }
+
+  final int id;
+  final String title;
+  final String subtitle;
+  final String at;
+  final String body;
+  final String meta;
+  final String url;
+  final String format;
+
+  bool get isImage => format == 'image';
+  bool get isPdf => format == 'pdf';
+}
+
+class DoctorRecordLoad {
+  const DoctorRecordLoad({
+    this.items = const [],
+    this.kind = '',
+    this.message,
+  });
+
+  final List<DoctorRecord> items;
+  final String kind;
+  final String? message;
+}
+
+class HistoriLine {
+  const HistoriLine({
+    required this.text,
+    this.at = '',
+    this.critical = false,
+    this.received = false,
+    this.hasOrder = false,
+    this.order = '',
+  });
+
+  factory HistoriLine.fromJson(Map<String, dynamic> json) {
+    return HistoriLine(
+      text: _text(json['text']),
+      at: _text(json['at']),
+      critical: json['critical'] == true,
+      received: json['received'] == true,
+      hasOrder: json['has_order'] == true,
+      order: _text(json['order']),
+    );
+  }
+
+  final String text;
+  final String at;
+  final bool critical;
+  final bool received;
+  final bool hasOrder;
+  final String order;
+}
+
+class HistoriVisit {
+  const HistoriVisit({
+    required this.at,
+    required this.room,
+    required this.doctor,
+    required this.types,
+    required this.reference,
+    this.diagnosa = const [],
+    this.resep = const [],
+    this.tindakan = const [],
+    this.operasi = const [],
+    this.radiologi = const [],
+    this.patologiKlinik = const [],
+    this.patologiAnatomi = const [],
+  });
+
+  factory HistoriVisit.fromJson(Map<String, dynamic> json) {
+    List<HistoriLine> lines(Object? raw) => [
+      if (raw is List)
+        for (final item in raw)
+          if (item is Map<String, dynamic>)
+            HistoriLine.fromJson(item)
+          else if (item is Map)
+            HistoriLine.fromJson(Map<String, dynamic>.from(item)),
+    ];
+    return HistoriVisit(
+      at: _text(json['at']),
+      room: _text(json['room']),
+      doctor: _text(json['doctor']),
+      types: _text(json['types']),
+      reference: _text(json['referencenumber']),
+      diagnosa: lines(json['diagnosa']),
+      resep: lines(json['resep']),
+      tindakan: lines(json['tindakan']),
+      operasi: lines(json['operasi']),
+      radiologi: lines(json['radiologi']),
+      patologiKlinik: lines(json['patologi_klinik']),
+      patologiAnatomi: lines(json['patologi_anatomi']),
+    );
+  }
+
+  final String at;
+  final String room;
+  final String doctor;
+  final String types;
+  final String reference;
+  final List<HistoriLine> diagnosa;
+  final List<HistoriLine> resep;
+  final List<HistoriLine> tindakan;
+  final List<HistoriLine> operasi;
+  final List<HistoriLine> radiologi;
+  final List<HistoriLine> patologiKlinik;
+  final List<HistoriLine> patologiAnatomi;
+}
+
+class HasilLpkRow {
+  const HasilLpkRow({
+    required this.name,
+    this.flag = '',
+    this.unit = '',
+    this.normal = '',
+    this.hasil = '',
+    this.critical = false,
+  });
+
+  factory HasilLpkRow.fromJson(Map<String, dynamic> json) {
+    return HasilLpkRow(
+      name: _text(json['name']),
+      flag: _text(json['flag']),
+      unit: _text(json['unit']),
+      normal: _text(json['normal']),
+      hasil: _text(json['hasil']),
+      critical: json['critical'] == true,
+    );
+  }
+
+  final String name;
+  final String flag;
+  final String unit;
+  final String normal;
+  final String hasil;
+  final bool critical;
+}
+
+class HasilLpkLoad {
+  const HasilLpkLoad({
+    this.items = const [],
+    this.order = '',
+    this.message,
+  });
+
+  final List<HasilLpkRow> items;
+  final String order;
+  final String? message;
+}
+
+class HistoriPelayananLoad {
+  const HistoriPelayananLoad({
+    this.items = const [],
+    this.pasienId = '',
+    this.message,
+  });
+
+  final List<HistoriVisit> items;
+  final String pasienId;
+  final String? message;
+}
+
 class HomeScreen {
   const HomeScreen({
     required this.level,
@@ -188,9 +457,17 @@ class HomeScreen {
     this.foto = '',
     required this.modules,
     required this.menu,
+    this.patients,
   });
 
   factory HomeScreen.fromJson(Map<String, dynamic> json) {
+    PatientCounts? patients;
+    final raw = json['patients'];
+    if (raw is Map<String, dynamic>) {
+      patients = PatientCounts.fromJson(raw);
+    } else if (raw is Map) {
+      patients = PatientCounts.fromJson(Map<String, dynamic>.from(raw));
+    }
     return HomeScreen(
       level: json['level'] is num ? (json['level'] as num).toInt() : -1,
       role: _text(json['role']),
@@ -203,6 +480,7 @@ class HomeScreen {
       foto: _text(json['foto']),
       modules: _entries(json['modules']),
       menu: _entries(json['menu']),
+      patients: patients,
     );
   }
 
@@ -217,6 +495,7 @@ class HomeScreen {
   final String foto;
   final List<HomeEntry> modules;
   final List<HomeEntry> menu;
+  final PatientCounts? patients;
 
   String get fullName {
     final name = '$firstname $lastname'.trim();
@@ -631,6 +910,201 @@ class AuthApi {
         success: false,
         message: 'Could not reach the server',
       );
+    }
+  }
+
+  Future<DoctorPatientLoad> doctorPatients(
+    String token,
+    String area, {
+    int page = 1,
+    int limit = 20,
+    String norm = '',
+    String patientName = '',
+    String dateFrom = '',
+    String dateTo = '',
+  }) async {
+    try {
+      final query = <String, String>{
+        'area': area,
+        'page': '$page',
+        'limit': '$limit',
+        if (norm.trim().isNotEmpty) 'norm': norm.trim(),
+        if (patientName.trim().isNotEmpty) 'patientname': patientName.trim(),
+        if (dateFrom.trim().isNotEmpty) 'date_from': dateFrom.trim(),
+        if (dateTo.trim().isNotEmpty) 'date_to': dateTo.trim(),
+      };
+      final response = await _client
+          .get(
+            Uri.parse(
+              '$baseUrl/api/doctor/patients',
+            ).replace(queryParameters: query),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Pasien gagal dimuat';
+        return DoctorPatientLoad(message: message);
+      }
+      final raw = decoded['items'];
+      final items = <DoctorPatient>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              DoctorPatient.fromJson(item)
+            else if (item is Map)
+              DoctorPatient.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return DoctorPatientLoad(
+        items: items,
+        page: _count(decoded['page']).clamp(1, 999999),
+        limit: _count(decoded['limit']).clamp(1, 100),
+        total: _count(decoded['total']),
+      );
+    } on TimeoutException {
+      return const DoctorPatientLoad(message: 'Could not reach the server');
+    } on Object {
+      return const DoctorPatientLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<HasilLpkLoad> hasilLpk(
+    String token, {
+    required String order,
+  }) async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$baseUrl/api/doctor/hasil-lpk').replace(
+              queryParameters: {'order': order.trim()},
+            ),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 30));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Hasil laboratorium gagal dimuat';
+        return HasilLpkLoad(message: message);
+      }
+      final raw = decoded['items'];
+      final items = <HasilLpkRow>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              HasilLpkRow.fromJson(item)
+            else if (item is Map)
+              HasilLpkRow.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return HasilLpkLoad(
+        items: items,
+        order: _text(decoded['order']),
+      );
+    } on TimeoutException {
+      return const HasilLpkLoad(message: 'Could not reach the server');
+    } on Object {
+      return const HasilLpkLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<HistoriPelayananLoad> historiPelayanan(
+    String token, {
+    required String patientId,
+  }) async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$baseUrl/api/doctor/histori-pelayanan').replace(
+              queryParameters: {'pasienid': patientId.trim()},
+            ),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 45));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Histori pelayanan gagal dimuat';
+        return HistoriPelayananLoad(message: message);
+      }
+      final raw = decoded['items'];
+      final items = <HistoriVisit>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              HistoriVisit.fromJson(item)
+            else if (item is Map)
+              HistoriVisit.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return HistoriPelayananLoad(
+        items: items,
+        pasienId: _text(decoded['pasienid']),
+      );
+    } on TimeoutException {
+      return const HistoriPelayananLoad(message: 'Could not reach the server');
+    } on Object {
+      return const HistoriPelayananLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<DoctorRecordLoad> doctorRecords(
+    String token, {
+    required String kind,
+    String patientId = '',
+    String journal = '',
+    int katarak = 0,
+  }) async {
+    try {
+      final query = <String, String>{
+        'kind': kind,
+        if (patientId.trim().isNotEmpty) 'pasienid': patientId.trim(),
+        if (journal.trim().isNotEmpty) 'journal': journal.trim(),
+        if (kind == 'operasi') 'katarak': '$katarak',
+      };
+      final response = await _client
+          .get(
+            Uri.parse(
+              '$baseUrl/api/doctor/records',
+            ).replace(queryParameters: query),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 60));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Data gagal dimuat';
+        return DoctorRecordLoad(message: message);
+      }
+      final raw = decoded['items'];
+      final items = <DoctorRecord>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              DoctorRecord.fromJson(item)
+            else if (item is Map)
+              DoctorRecord.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return DoctorRecordLoad(items: items, kind: _text(decoded['kind']));
+    } on TimeoutException {
+      return const DoctorRecordLoad(message: 'Could not reach the server');
+    } on Object {
+      return const DoctorRecordLoad(message: 'Could not reach the server');
     }
   }
 

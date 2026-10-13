@@ -48,6 +48,10 @@ void main() {
   });
 
   testWidgets('Login view shows the API result', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+
     final api = AuthApi(
       baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
@@ -58,17 +62,26 @@ void main() {
             200,
           );
         }
-        if (request.url.path == '/api/beds') {
+        if (request.url.path == '/api/doctor/patients') {
           expect(request.headers['Authorization'], 'Bearer test-token');
+          expect(request.url.queryParameters['area'], 'igd');
           return http.Response(
             jsonEncode({
-              'rooms': [
+              'area': 'igd',
+              'page': 1,
+              'limit': 20,
+              'total': 1,
+              'items': [
                 {
-                  'name': 'Anggrek',
-                  'classroom': 'Kelas 1',
-                  'total': 10,
-                  'empty': 2,
-                  'filled': 8,
+                  'id': 1,
+                  'patientname': 'Andi',
+                  'pasienid': 'RM001',
+                  'gender': 'L',
+                  'place': 'IGD',
+                  'payment': 'BPJS',
+                  'status': 'BARU',
+                  'at': '2026-10-13',
+                  'area': 'igd',
                 },
               ],
             }),
@@ -79,28 +92,39 @@ void main() {
           expect(request.headers['Authorization'], 'Bearer test-token');
           return http.Response(
             jsonEncode({
-              'level': 2,
-              'role': 'RAWAT JALAN',
-              'kind': 'modules',
+              'level': 110,
+              'role': 'RME DOKTER',
+              'kind': 'dpjp',
               'firstname': 'Siti',
               'lastname': 'Rahma',
               'email': 'user@rsud.local',
               'locationname': 'Poli Umum',
               'locationcode': 'PU',
-              'modules': [
-                {
-                  'id': 'rawat-jalan',
-                  'title': 'Rawat Jalan',
-                  'path': '/RawatJalan',
-                },
-              ],
+              'modules': [],
               'menu': [
+                {'id': 'igd', 'title': 'IGD', 'path': '/doctor/igd'},
                 {
-                  'id': 'tempat-tidur',
-                  'title': 'Tempat Tidur',
-                  'path': '/PelayananBedInfo',
+                  'id': 'rajal',
+                  'title': 'Rawat Jalan',
+                  'path': '/doctor/rajal',
+                },
+                {
+                  'id': 'ranap',
+                  'title': 'Rawat Inap',
+                  'path': '/doctor/ranap',
+                },
+                {
+                  'id': 'pulang',
+                  'title': 'Pasien Pulang',
+                  'path': '/doctor/pulang',
                 },
               ],
+              'patients': {
+                'igd': 0,
+                'rajal': 2,
+                'ranap': 1,
+                'active': 3,
+              },
             }),
             200,
           );
@@ -116,7 +140,7 @@ void main() {
               'locationname': 'Poli Umum',
               'locationcode': 'PU',
               'nowa': '08123456789',
-              'level': 2,
+              'level': 110,
             }),
             200,
           );
@@ -149,16 +173,22 @@ void main() {
     expect(find.text('Siti'), findsOneWidget);
     expect(find.text('Sign in'), findsNothing);
     expect(find.byType(BackButton), findsNothing);
-    expect(find.text('RAWAT JALAN'), findsOneWidget);
-    expect(find.text('Poli Umum'), findsOneWidget);
-    expect(find.text('Tempat Tidur'), findsOneWidget);
-    expect(find.text('Rawat Jalan'), findsNothing);
+    expect(find.text('Pasien'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('IGD'), findsWidgets);
+    expect(find.text('Rawat Jalan'), findsOneWidget);
+    expect(find.text('Rawat Inap'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('menu-tempat-tidur')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('menu-igd')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('menu-igd')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Anggrek'), findsOneWidget);
-    expect(find.text('Kelas 1'), findsOneWidget);
+    expect(find.text('Andi'), findsOneWidget);
+    expect(find.textContaining('RM001'), findsOneWidget);
     expect(find.text('Back'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
 
@@ -167,7 +197,7 @@ void main() {
 
     expect(find.text('Selamat datang'), findsOneWidget);
     expect(find.text('Siti'), findsOneWidget);
-    expect(find.text('Anggrek'), findsNothing);
+    expect(find.text('Andi'), findsNothing);
 
     await tester.tap(find.byKey(const Key('sign-out-button')));
     await tester.pumpAndSettle();
