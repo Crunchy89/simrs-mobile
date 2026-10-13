@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/views/doctor_histori_pelayanan_view.dart';
 import 'package:simrs_mobile/views/doctor_patient_records_view.dart';
+import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
@@ -26,8 +27,7 @@ class DoctorPatientDetailView extends StatelessWidget {
 
     return SwipeBackScope(
       child: Scaffold(
-        backgroundColor: const Color(0xFFF3F5F7),
-        body: SafeArea(
+        body: AppPage(
           child: Column(
             children: [
               SizedBox(
@@ -43,8 +43,14 @@ class DoctorPatientDetailView extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                child: FadeScroll(
+                  child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    16,
+                    FadeScroll.edgePadding,
+                    16,
+                    FadeScroll.edgePadding + 8,
+                  ),
                   children: [
                     Container(
                       padding: const EdgeInsets.all(16),
@@ -187,6 +193,7 @@ class DoctorPatientDetailView extends StatelessWidget {
                         ),
                     ],
                   ],
+                ),
                 ),
               ),
             ],

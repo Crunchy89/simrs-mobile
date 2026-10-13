@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
+import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
@@ -53,11 +54,7 @@ class _DoctorHistoriPelayananViewState
     });
   }
 
-  Future<void> _openHasilLpk(HistoriLine line) async {
-    final order = line.order.trim();
-    if (order.isEmpty) {
-      return;
-    }
+  Future<void> _openVisit(HistoriVisit visit) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -66,11 +63,10 @@ class _DoctorHistoriPelayananViewState
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) {
-        return _HasilLpkSheet(
+        return _VisitDetailSheet(
+          visit: visit,
           token: widget.token,
           authApi: widget.authApi,
-          order: order,
-          title: line.text,
         );
       },
     );
@@ -86,8 +82,7 @@ class _DoctorHistoriPelayananViewState
 
     return SwipeBackScope(
       child: Scaffold(
-        backgroundColor: const Color(0xFFF3F5F7),
-        body: SafeArea(
+        body: AppPage(
           child: Column(
             children: [
               SizedBox(
@@ -109,7 +104,7 @@ class _DoctorHistoriPelayananViewState
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'No. RM ${widget.patientId} · hanya melihat data',
+                    'No. RM ${widget.patientId} · ketuk kunjungan untuk detail',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -136,32 +131,34 @@ class _DoctorHistoriPelayananViewState
                           ),
                         ),
                       )
-                    : RefreshIndicator(
-                        onRefresh: _load,
-                        child: _items.isEmpty
-                            ? ListView(
-                                children: const [
-                                  SizedBox(height: 80),
-                                  Center(child: Text('Belum ada histori.')),
-                                ],
-                              )
-                            : ListView.separated(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  4,
-                                  16,
-                                  28,
+                    : FadeScroll(
+                        child: RefreshIndicator(
+                          onRefresh: _load,
+                          child: _items.isEmpty
+                              ? ListView(
+                                  children: const [
+                                    SizedBox(height: 80),
+                                    Center(child: Text('Belum ada histori.')),
+                                  ],
+                                )
+                              : ListView.separated(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    FadeScroll.edgePadding,
+                                    16,
+                                    FadeScroll.edgePadding + 8,
+                                  ),
+                                  itemCount: _items.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 10),
+                                  itemBuilder: (context, index) {
+                                    return _VisitMenuTile(
+                                      visit: _items[index],
+                                      onTap: () => _openVisit(_items[index]),
+                                    );
+                                  },
                                 ),
-                                itemCount: _items.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 12),
-                                itemBuilder: (context, index) {
-                                  return _VisitCard(
-                                    visit: _items[index],
-                                    onOpenHasilLpk: _openHasilLpk,
-                                  );
-                                },
-                              ),
+                        ),
                       ),
               ),
             ],
@@ -172,79 +169,212 @@ class _DoctorHistoriPelayananViewState
   }
 }
 
-class _VisitCard extends StatelessWidget {
-  const _VisitCard({
-    required this.visit,
-    required this.onOpenHasilLpk,
-  });
+class _VisitMenuTile extends StatelessWidget {
+  const _VisitMenuTile({required this.visit, required this.onTap});
 
   final HistoriVisit visit;
-  final Future<void> Function(HistoriLine line) onOpenHasilLpk;
+  final VoidCallback onTap;
+
+  int get _sectionCount {
+    var n = 0;
+    if (visit.diagnosa.isNotEmpty) n++;
+    if (visit.resep.isNotEmpty) n++;
+    if (visit.tindakan.isNotEmpty) n++;
+    if (visit.operasi.isNotEmpty) n++;
+    if (visit.radiologi.isNotEmpty) n++;
+    if (visit.patologiKlinik.isNotEmpty) n++;
+    if (visit.patologiAnatomi.isNotEmpty) n++;
+    return n;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final sections = <(String, List<HistoriLine>, Color, bool)>[
-      ('Diagnosa', visit.diagnosa, const Color(0xFF1565C0), false),
-      ('Resep', visit.resep, const Color(0xFF2E7D32), false),
-      ('Tindakan', visit.tindakan, const Color(0xFF6A1B9A), false),
-      ('Operasi', visit.operasi, const Color(0xFFAD1457), false),
-      ('Radiologi', visit.radiologi, const Color(0xFF00838F), false),
-      ('Patologi Klinik', visit.patologiKlinik, const Color(0xFFC62828), true),
-      ('Patologi Anatomi', visit.patologiAnatomi, const Color(0xFFEF6C00), false),
-    ];
-
     return Material(
       color: Colors.white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
-      ),
-      child: Theme(
-        data: theme.copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          title: Text(
-            visit.room.isEmpty ? 'Pelayanan' : visit.room,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.55),
             ),
           ),
-          subtitle: Text(
-            [
-              if (visit.at.isNotEmpty) visit.at,
-              if (visit.types.isNotEmpty) visit.types,
-              if (visit.doctor.isNotEmpty) visit.doctor,
-            ].join(' · '),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          children: [
-            for (final section in sections)
-              if (section.$2.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _Section(
-                  title: section.$1,
-                  color: section.$3,
-                  lines: section.$2,
-                  openable: section.$4,
-                  onOpen: section.$4 ? onOpenHasilLpk : null,
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-              ],
-            if (sections.every((section) => section.$2.isEmpty))
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Tidak ada detail pelayanan pada kunjungan ini.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                child: Icon(
+                  Icons.local_hospital_outlined,
+                  color: colorScheme.primary,
                 ),
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      visit.room.isEmpty ? 'Pelayanan' : visit.room,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (visit.at.isNotEmpty) visit.at,
+                        if (visit.types.isNotEmpty) visit.types,
+                        if (visit.doctor.isNotEmpty) visit.doctor,
+                      ].join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (_sectionCount > 0) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '$_sectionCount kelompok data',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VisitDetailSheet extends StatelessWidget {
+  const _VisitDetailSheet({
+    required this.visit,
+    required this.token,
+    required this.authApi,
+  });
+
+  final HistoriVisit visit;
+  final String token;
+  final AuthApi authApi;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final sections = <(String, List<HistoriLine>, Color, String)>[
+      ('Diagnosa', visit.diagnosa, const Color(0xFF1565C0), 'diagnosa'),
+      ('Resep', visit.resep, const Color(0xFF2E7D32), 'resep'),
+      ('Tindakan', visit.tindakan, const Color(0xFF6A1B9A), 'tindakan'),
+      ('Operasi', visit.operasi, const Color(0xFFAD1457), 'operasi'),
+      ('Radiologi', visit.radiologi, const Color(0xFF00838F), 'radiologi'),
+      (
+        'Patologi Klinik',
+        visit.patologiKlinik,
+        const Color(0xFFC62828),
+        'lpk',
+      ),
+      (
+        'Patologi Anatomi',
+        visit.patologiAnatomi,
+        const Color(0xFFEF6C00),
+        'lpa',
+      ),
+    ].where((s) => s.$2.isNotEmpty).toList();
+
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.82,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 10),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          visit.room.isEmpty ? 'Pelayanan' : visit.room,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          [
+                            if (visit.at.isNotEmpty) visit.at,
+                            if (visit.types.isNotEmpty) visit.types,
+                          ].join(' · '),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: sections.isEmpty
+                  ? const Center(
+                      child: Text('Tidak ada detail pelayanan.'),
+                    )
+                  : ListView(
+                      padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottom),
+                      children: [
+                        for (final section in sections) ...[
+                          _SectionMenuCard(
+                            title: section.$1,
+                            color: section.$3,
+                            lines: section.$2,
+                            kind: section.$4,
+                            token: token,
+                            authApi: authApi,
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                      ],
+                    ),
+            ),
           ],
         ),
       ),
@@ -252,113 +382,172 @@ class _VisitCard extends StatelessWidget {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section({
+class _SectionMenuCard extends StatelessWidget {
+  const _SectionMenuCard({
     required this.title,
     required this.color,
     required this.lines,
-    this.openable = false,
-    this.onOpen,
+    required this.kind,
+    required this.token,
+    required this.authApi,
   });
 
   final String title;
   final Color color;
   final List<HistoriLine> lines;
-  final bool openable;
-  final Future<void> Function(HistoriLine line)? onOpen;
+  final String kind;
+  final String token;
+  final AuthApi authApi;
+
+  Future<void> _openLine(BuildContext context, HistoriLine line) async {
+    if (kind == 'lpk' && line.order.trim().isNotEmpty) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (_) => _HasilLpkSheet(
+          token: token,
+          authApi: authApi,
+          order: line.order,
+          title: line.text,
+        ),
+      );
+      return;
+    }
+    if (kind == 'radiologi' && line.detailId.trim().isNotEmpty) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (_) => _HasilRadSheet(
+          token: token,
+          authApi: authApi,
+          detailId: line.detailId,
+          title: line.text,
+        ),
+      );
+    }
+  }
+
+  bool _canOpen(HistoriLine line) {
+    if (kind == 'lpk') {
+      return line.order.trim().isNotEmpty;
+    }
+    if (kind == 'radiologi') {
+      return line.detailId.trim().isNotEmpty;
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            title,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
+    return Material(
+      color: const Color(0xFFF7F8FA),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                title,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        for (var i = 0; i < lines.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6, left: 2),
-            child: InkWell(
-              onTap: openable &&
-                      onOpen != null &&
-                      lines[i].order.trim().isNotEmpty
-                  ? () => onOpen!(lines[i])
-                  : null,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${i + 1}.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 8),
+            for (var i = 0; i < lines.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _canOpen(lines[i])
+                        ? () => _openLine(context, lines[i])
+                        : null,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+                      child: Row(
                         children: [
                           Text(
-                            lines[i].text,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: lines[i].critical
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                              color: lines[i].critical
-                                  ? const Color(0xFFB42318)
-                                  : null,
+                            '${i + 1}.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          if (lines[i].at.isNotEmpty)
-                            Text(
-                              lines[i].at,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  lines[i].text,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: lines[i].critical
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: lines[i].critical
+                                        ? const Color(0xFFB42318)
+                                        : null,
+                                  ),
+                                ),
+                                if (lines[i].at.isNotEmpty)
+                                  Text(
+                                    lines[i].at,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                if (lines[i].critical)
+                                  Text(
+                                    lines[i].hasOrder
+                                        ? (lines[i].received
+                                              ? 'Nilai kritis · sudah diterima'
+                                              : 'Nilai kritis · belum diterima')
+                                        : 'Nilai kritis',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: const Color(0xFFB42318),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                              ],
                             ),
-                          if (lines[i].critical)
-                            Text(
-                              lines[i].hasOrder
-                                  ? (lines[i].received
-                                        ? 'Nilai kritis · sudah diterima'
-                                        : 'Nilai kritis · belum diterima')
-                                  : 'Nilai kritis',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: const Color(0xFFB42318),
-                                fontWeight: FontWeight.w600,
-                              ),
+                          ),
+                          if (_canOpen(lines[i]))
+                            Icon(Icons.visibility_outlined, size: 18, color: color)
+                          else if (kind == 'radiologi')
+                            Icon(
+                              Icons.lock_outline,
+                              size: 16,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                         ],
                       ),
                     ),
-                    if (openable && lines[i].order.trim().isNotEmpty)
-                      Icon(
-                        Icons.visibility_outlined,
-                        size: 18,
-                        color: color,
-                      ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -448,7 +637,6 @@ class _HasilLpkSheetState extends State<_HasilLpkSheet> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 2),
                         Text(
                           widget.title,
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -515,22 +703,22 @@ class _HasilLpkSheetState extends State<_HasilLpkSheet> {
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                _HasilMeta(
+                                _Meta(
                                   label: 'Hasil',
                                   value: row.hasil.isEmpty ? '—' : row.hasil,
                                   emphasize: true,
                                   color: accent,
                                 ),
-                                _HasilMeta(
+                                _Meta(
                                   label: 'Flag',
                                   value: row.flag.isEmpty ? '—' : row.flag,
                                   color: accent,
                                 ),
-                                _HasilMeta(
+                                _Meta(
                                   label: 'Satuan',
                                   value: row.unit.isEmpty ? '—' : row.unit,
                                 ),
-                                _HasilMeta(
+                                _Meta(
                                   label: 'Nilai rujukan',
                                   value: row.normal.isEmpty ? '—' : row.normal,
                                 ),
@@ -548,8 +736,194 @@ class _HasilLpkSheetState extends State<_HasilLpkSheet> {
   }
 }
 
-class _HasilMeta extends StatelessWidget {
-  const _HasilMeta({
+class _HasilRadSheet extends StatefulWidget {
+  const _HasilRadSheet({
+    required this.token,
+    required this.authApi,
+    required this.detailId,
+    required this.title,
+  });
+
+  final String token;
+  final AuthApi authApi;
+  final String detailId;
+  final String title;
+
+  @override
+  State<_HasilRadSheet> createState() => _HasilRadSheetState();
+}
+
+class _HasilRadSheetState extends State<_HasilRadSheet> {
+  bool _loading = true;
+  String? _error;
+  HasilRadData? _data;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  String _imageUrl(String path) {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return path;
+    }
+    final base = widget.authApi.baseUrl.endsWith('/')
+        ? widget.authApi.baseUrl.substring(0, widget.authApi.baseUrl.length - 1)
+        : widget.authApi.baseUrl;
+    return path.startsWith('/') ? '$base$path' : '$base/$path';
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final result = await widget.authApi.hasilRad(
+      widget.token,
+      id: widget.detailId,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _loading = false;
+      _data = result.data;
+      _error = result.message ??
+          (result.data?.ready == false ? result.data?.message : null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final data = _data;
+
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.82,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 10),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Radiologi Expertise',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          widget.title,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null && data?.ready != true
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_error!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: _load,
+                              child: const Text('Try again'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottom),
+                      children: [
+                        if ((data?.expertise ?? '').isNotEmpty)
+                          Material(
+                            color: const Color(0xFFF7F8FA),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Text(
+                                data!.expertise,
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            ),
+                          )
+                        else
+                          Text(
+                            'Tidak ada teks expertise.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        if (data != null)
+                          for (final image in data.images) ...[
+                            const SizedBox(height: 12),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                _imageUrl(image),
+                                fit: BoxFit.contain,
+                                headers: {
+                                  'Authorization': 'Bearer ${widget.token}',
+                                },
+                                errorBuilder: (_, _, _) => Container(
+                                  height: 120,
+                                  alignment: Alignment.center,
+                                  color: const Color(0xFFF7F8FA),
+                                  child: const Text('Gambar gagal dimuat'),
+                                ),
+                              ),
+                            ),
+                          ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Meta extends StatelessWidget {
+  const _Meta({
     required this.label,
     required this.value,
     this.emphasize = false,

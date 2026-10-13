@@ -1,6 +1,6 @@
 {
-    "name": "simrs_mobile",
-    "short_name": "simrs_mobile",
+    "name": "SIMRS Praya",
+    "short_name": "SIMRS Praya",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

@@ -1,13 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
-import 'package:simrs_mobile/views/change_password_view.dart';
-import 'package:simrs_mobile/views/edit_profile_view.dart';
-import 'package:simrs_mobile/views/history_view.dart';
-import 'package:simrs_mobile/views/photo_crop_view.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
+import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/profile_photo.dart';
 
@@ -34,7 +28,6 @@ class _ProfileViewState extends State<ProfileView> {
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
   bool _updatingBiometric = false;
-  bool _uploadingPhoto = false;
 
   @override
   void initState() {
@@ -123,116 +116,6 @@ class _ProfileViewState extends State<ProfileView> {
     });
   }
 
-  Future<void> _replacePhoto() async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Choose from gallery'),
-                onTap: () => Navigator.pop(context, ImageSource.gallery),
-              ),
-              ListTile(
-                leading: const Icon(Icons.photo_camera_outlined),
-                title: const Text('Take a photo'),
-                onTap: () => Navigator.pop(context, ImageSource.camera),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    if (source == null || !mounted) {
-      return;
-    }
-    final picked = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 1600,
-      imageQuality: 85,
-    );
-    if (picked == null || !mounted) {
-      return;
-    }
-    final bytes = await picked.readAsBytes();
-    if (!mounted) {
-      return;
-    }
-    final cropped = await Navigator.of(context).push<Uint8List>(
-      MaterialPageRoute<Uint8List>(
-        builder: (context) => PhotoCropView(image: bytes),
-      ),
-    );
-    if (cropped == null || !mounted) {
-      return;
-    }
-    setState(() => _uploadingPhoto = true);
-    final result = await widget.authApi.uploadPhoto(
-      widget.token,
-      cropped,
-      'photo.png',
-    );
-    if (!mounted) {
-      return;
-    }
-    final foto = result.foto;
-    setState(() {
-      _uploadingPhoto = false;
-      if (foto != null) {
-        _profile = _profile?.copyWith(foto: foto);
-      }
-    });
-    final message = foto != null
-        ? 'Foto Profil berhasil diupload'
-        : (result.message ?? 'Foto gagal diupload');
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _editProfile() async {
-    final profile = _profile;
-    if (profile == null) {
-      return;
-    }
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (context) => EditProfileView(
-          token: widget.token,
-          authApi: widget.authApi,
-          profile: profile,
-        ),
-      ),
-    );
-    if (saved == true && mounted) {
-      await _load();
-    }
-  }
-
-  Future<void> _openChangePassword() {
-    return Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) =>
-            ChangePasswordView(token: widget.token, authApi: widget.authApi),
-      ),
-    );
-  }
-
-  Future<void> _openHistory(HistoryKind kind) {
-    return Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => HistoryView(
-          token: widget.token,
-          authApi: widget.authApi,
-          kind: kind,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -240,87 +123,65 @@ class _ProfileViewState extends State<ProfileView> {
     final profile = _profile;
 
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              colorScheme.primaryContainer.withValues(alpha: 0.45),
-              const Color(0xFFF4F6F5),
-              const Color(0xFFF4F6F5),
-            ],
-            stops: const [0, 0.42, 1],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: IosBackButton(),
-              ),
-              Expanded(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: colorScheme.surface,
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(
-                            color: colorScheme.outlineVariant.withValues(
-                              alpha: 0.7,
-                            ),
+      body: AppPage(
+        child: Column(
+          children: [
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: IosBackButton(),
+            ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colorScheme.surface,
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.7,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF143633)
-                                  .withValues(alpha: 0.08),
-                              blurRadius: 40,
-                              offset: const Offset(0, 18),
-                            ),
-                          ],
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(28, 36, 28, 28),
-                          child: _loading
-                              ? const SizedBox(
-                                  height: 160,
-                                  child: Center(
-                                    child: CircularProgressIndicator(),
-                                  ),
-                                )
-                              : profile == null
-                              ? _ProfileError(message: _error!, onRetry: _load)
-                              : _ProfileSummary(
-                                  profile: profile,
-                                  photoUrl: profile.photoUrl(
-                                    widget.authApi.baseUrl,
-                                  ),
-                                  uploadingPhoto: _uploadingPhoto,
-                                  onReplacePhoto: _replacePhoto,
-                                  onEdit: _editProfile,
-                                  onChangePassword: _openChangePassword,
-                                  onLoginHistory: () =>
-                                      _openHistory(HistoryKind.login),
-                                  onActivityHistory: () =>
-                                      _openHistory(HistoryKind.activity),
-                                  showBiometric: _biometricAvailable,
-                                  biometricEnabled: _biometricEnabled,
-                                  biometricBusy: _updatingBiometric,
-                                  onBiometricChanged: _setBiometric,
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF143633)
+                                .withValues(alpha: 0.08),
+                            blurRadius: 40,
+                            offset: const Offset(0, 18),
+                          ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(28, 36, 28, 28),
+                        child: _loading
+                            ? const SizedBox(
+                                height: 160,
+                                child: Center(
+                                  child: CircularProgressIndicator(),
                                 ),
-                        ),
+                              )
+                            : profile == null
+                            ? _ProfileError(message: _error!, onRetry: _load)
+                            : _ProfileSummary(
+                                profile: profile,
+                                photoUrl: profile.photoUrl(
+                                  widget.authApi.baseUrl,
+                                ),
+                                showBiometric: _biometricAvailable,
+                                biometricEnabled: _biometricEnabled,
+                                biometricBusy: _updatingBiometric,
+                                onBiometricChanged: _setBiometric,
+                              ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -331,12 +192,6 @@ class _ProfileSummary extends StatelessWidget {
   const _ProfileSummary({
     required this.profile,
     required this.photoUrl,
-    required this.uploadingPhoto,
-    required this.onReplacePhoto,
-    required this.onEdit,
-    required this.onChangePassword,
-    required this.onLoginHistory,
-    required this.onActivityHistory,
     required this.showBiometric,
     required this.biometricEnabled,
     required this.biometricBusy,
@@ -345,12 +200,6 @@ class _ProfileSummary extends StatelessWidget {
 
   final StaffProfile profile;
   final String? photoUrl;
-  final bool uploadingPhoto;
-  final VoidCallback onReplacePhoto;
-  final VoidCallback onEdit;
-  final VoidCallback onChangePassword;
-  final VoidCallback onLoginHistory;
-  final VoidCallback onActivityHistory;
   final bool showBiometric;
   final bool biometricEnabled;
   final bool biometricBusy;
@@ -373,28 +222,9 @@ class _ProfileSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  key: const Key('change-photo'),
-                  customBorder: const CircleBorder(),
-                  onTap: uploadingPhoto ? null : onReplacePhoto,
-                  child: ProfilePhoto(
-                    initials: profile.initials,
-                    photoUrl: photoUrl,
-                  ),
-                ),
-              ),
-              if (uploadingPhoto)
-                const SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-            ],
+          child: ProfilePhoto(
+            initials: profile.initials,
+            photoUrl: photoUrl,
           ),
         ),
         const SizedBox(height: 16),
@@ -411,48 +241,6 @@ class _ProfileSummary extends StatelessWidget {
           _DetailRow(detail: detail),
           const SizedBox(height: 12),
         ],
-        const SizedBox(height: 8),
-        FilledButton(
-          key: const Key('edit-profile-button'),
-          onPressed: onEdit,
-          child: const Text('Edit profile'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          key: const Key('open-change-password'),
-          onPressed: onChangePassword,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-          child: const Text('Change password'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          key: const Key('login-history-button'),
-          onPressed: onLoginHistory,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-          child: const Text('Histori Login'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          key: const Key('activity-history-button'),
-          onPressed: onActivityHistory,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-          child: const Text('Catatan Aktifitas'),
-        ),
         if (showBiometric) ...[
           const SizedBox(height: 8),
           SwitchListTile(

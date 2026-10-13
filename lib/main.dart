@@ -112,7 +112,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
 
     return MaterialApp(
-      title: 'SIMRS',
+      title: 'SIMRS Praya',
       theme: ThemeData(
         colorScheme: colorScheme,
         scaffoldBackgroundColor: const Color(0xFFF4F6F5),

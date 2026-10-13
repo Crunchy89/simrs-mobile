@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
+import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -87,8 +88,7 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
 
     return SwipeBackScope(
       child: Scaffold(
-        backgroundColor: const Color(0xFFF3F5F7),
-        body: SafeArea(
+        body: AppPage(
           child: Column(
             children: [
               SizedBox(
@@ -106,6 +106,7 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
                 ),
               ),
               Expanded(
+                child: FadeScroll(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
                     : _error != null
@@ -137,9 +138,9 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
                             : ListView.separated(
                                 padding: const EdgeInsets.fromLTRB(
                                   16,
-                                  8,
+                                  FadeScroll.edgePadding,
                                   16,
-                                  32,
+                                  FadeScroll.edgePadding + 8,
                                 ),
                                 itemCount: _items.length,
                                 separatorBuilder: (context, index) =>
@@ -224,6 +225,7 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
                                 },
                               ),
                       ),
+              ),
               ),
             ],
           ),

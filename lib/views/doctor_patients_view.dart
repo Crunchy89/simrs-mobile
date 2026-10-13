@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/views/doctor_patient_detail_view.dart';
+import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
@@ -35,12 +36,17 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
 
   String _norm = '';
   String _patientName = '';
+  String _ruangan = '';
+  List<String> _rooms = const [];
   DateTimeRange? _dateRange;
 
   static const _pageSize = 20;
 
-  /// RME IGD/Rajal/Pulang default to today; Ranap stays open (status RAWAT).
-  bool get _defaultsToToday => widget.area != 'ranap';
+  /// RME IGD/Rajal default to today. Ranap/Pulang load all (still paginated).
+  bool get _defaultsToToday =>
+      widget.area == 'igd' || widget.area == 'rajal';
+
+  bool get _supportsRoomFilter => widget.area == 'pulang';
 
   DateTimeRange get _todayRange {
     final now = DateTime.now();
@@ -55,7 +61,18 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
       _dateRange = _todayRange;
     }
     _scroll.addListener(_onScroll);
+    if (_supportsRoomFilter) {
+      _loadRooms();
+    }
     _load(reset: true);
+  }
+
+  Future<void> _loadRooms() async {
+    final rooms = await widget.authApi.doctorRooms(widget.token);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _rooms = rooms);
   }
 
   @override
@@ -75,6 +92,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
   bool get _hasExtraFilter =>
       _norm.trim().isNotEmpty ||
       _patientName.trim().isNotEmpty ||
+      _ruangan.trim().isNotEmpty ||
       (_dateRange != null && !_defaultsToToday) ||
       (_dateRange != null && _defaultsToToday && !_isTodayOnly) ||
       (_dateRange == null && _defaultsToToday);
@@ -91,6 +109,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
     setState(() {
       _norm = '';
       _patientName = '';
+      _ruangan = '';
       _dateRange = _defaultsToToday ? _todayRange : null;
     });
   }
@@ -131,6 +150,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
       patientName: _patientName,
       dateFrom: _dateFrom,
       dateTo: _dateTo,
+      ruangan: _ruangan,
     );
     if (!mounted) {
       return;
@@ -154,6 +174,13 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
     final normCtrl = TextEditingController(text: _norm);
     final nameCtrl = TextEditingController(text: _patientName);
     var range = _dateRange;
+    var selectedRoom = _ruangan;
+    if (_supportsRoomFilter && _rooms.isEmpty) {
+      await _loadRooms();
+      if (!mounted) {
+        return;
+      }
+    }
 
     final applied = await showModalBottomSheet<bool>(
       context: context,
@@ -163,6 +190,10 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
         return StatefulBuilder(
           builder: (context, setModalState) {
             final bottom = MediaQuery.viewInsetsOf(context).bottom;
+            final roomValue =
+                selectedRoom.isNotEmpty && _rooms.contains(selectedRoom)
+                    ? selectedRoom
+                    : null;
             return Padding(
               padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + bottom),
               child: Column(
@@ -177,7 +208,9 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Filter RME: No. RM, nama, tanggal pelayanan',
+                    _supportsRoomFilter
+                        ? 'Filter RME: No. RM, nama, ruangan, tanggal pulang'
+                        : 'Filter RME: No. RM, nama, tanggal pelayanan',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 16),
@@ -202,6 +235,31 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                     ),
                     textInputAction: TextInputAction.done,
                   ),
+                  if (_supportsRoomFilter) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      key: ValueKey('doctor-patient-ruangan-$roomValue'),
+                      initialValue: roomValue,
+                      decoration: const InputDecoration(
+                        labelText: 'Ruangan',
+                        prefixIcon: Icon(Icons.meeting_room_outlined),
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Semua ruangan'),
+                        ),
+                        for (final room in _rooms)
+                          DropdownMenuItem<String?>(
+                            value: room,
+                            child: Text(room),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        setModalState(() => selectedRoom = value ?? '');
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
@@ -228,9 +286,11 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                       icon: const Icon(Icons.calendar_month_outlined),
                       label: Text(
                         range == null
-                            ? (widget.area == 'ranap'
-                                  ? 'Semua tanggal masuk'
-                                  : 'Pilih Tanggal Pelayanan')
+                            ? switch (widget.area) {
+                                'ranap' => 'Semua tanggal masuk',
+                                'pulang' => 'Semua tanggal pulang',
+                                _ => 'Pilih Tanggal Pelayanan',
+                              }
                             : '${_fmt(range!.start)} — ${_fmt(range!.end)}',
                       ),
                     ),
@@ -284,6 +344,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                               setState(() {
                                 _norm = normCtrl.text.trim();
                                 _patientName = nameCtrl.text.trim();
+                                _ruangan = selectedRoom.trim();
                                 _dateRange = range;
                               });
                               Navigator.pop(context, true);
@@ -328,18 +389,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
 
     return SwipeBackScope(
       child: Scaffold(
-        body: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                colorScheme.primaryContainer.withValues(alpha: 0.45),
-                const Color(0xFFF4F6F5),
-              ],
-            ),
-          ),
-          child: SafeArea(
+        body: AppPage(
             child: Column(
               children: [
                 SizedBox(
@@ -375,8 +425,8 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                               'ranap' => _dateRange == null
                                   ? 'Pasien aktif (RAWAT)'
                                   : 'Filter tanggal masuk',
-                              'pulang' => _isTodayOnly
-                                  ? 'Pulang hari ini'
+                              'pulang' => _dateRange == null
+                                  ? 'Semua pasien pulang'
                                   : 'Filter tanggal pulang',
                               _ => _isTodayOnly
                                   ? 'Hari ini'
@@ -403,6 +453,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                   ),
                 ),
                 Expanded(
+                  child: FadeScroll(
                   child: _loading
                       ? const Center(child: CircularProgressIndicator())
                       : _error != null && _items.isEmpty
@@ -435,9 +486,9 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                                   controller: _scroll,
                                   padding: const EdgeInsets.fromLTRB(
                                     20,
-                                    8,
+                                    FadeScroll.edgePadding,
                                     20,
-                                    32,
+                                    FadeScroll.edgePadding + 8,
                                   ),
                                   itemCount: _items.length + (_hasMore ? 1 : 0),
                                   separatorBuilder: (context, index) =>
@@ -601,9 +652,9 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                                 ),
                         ),
                 ),
+                ),
               ],
             ),
-          ),
         ),
       ),
     );

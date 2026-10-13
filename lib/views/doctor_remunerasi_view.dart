@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
+import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
@@ -118,8 +119,7 @@ class _DoctorRemunerasiViewState extends State<DoctorRemunerasiView> {
 
     return SwipeBackScope(
       child: Scaffold(
-        backgroundColor: const Color(0xFFF3F5F7),
-        body: SafeArea(
+        body: AppPage(
           child: Column(
             children: [
               SizedBox(
@@ -181,40 +181,47 @@ class _DoctorRemunerasiViewState extends State<DoctorRemunerasiView> {
                 ),
               ),
               Expanded(
-                child: _bootstrapping || _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : RefreshIndicator(
-                        onRefresh: _load,
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-                          children: [
-                            if (data?.note.isNotEmpty == true)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Text(
-                                  data!.note,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
+                child: FadeScroll(
+                  child: _bootstrapping || _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : RefreshIndicator(
+                          onRefresh: _load,
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(
+                              16,
+                              FadeScroll.edgePadding,
+                              16,
+                              FadeScroll.edgePadding + 8,
+                            ),
+                            children: [
+                              if (data?.note.isNotEmpty == true)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Text(
+                                    data!.note,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            if (_error != null && data?.available != true)
-                              _EmptyCard(message: _error!)
-                            else if (data != null && data.available) ...[
-                              _SummaryCard(data: data),
-                              const SizedBox(height: 12),
-                              _LinesCard(data: data),
-                              if (data.categories.isNotEmpty) ...[
+                              if (_error != null && data?.available != true)
+                                _EmptyCard(message: _error!)
+                              else if (data != null && data.available) ...[
+                                _SummaryCard(data: data),
                                 const SizedBox(height: 12),
-                                _CategoriesCard(data: data),
-                              ],
-                            ] else
-                              const _EmptyCard(
-                                message: 'Belum ada data remunerasi.',
-                              ),
-                          ],
+                                _LinesCard(data: data),
+                                if (data.categories.isNotEmpty) ...[
+                                  const SizedBox(height: 12),
+                                  _CategoriesCard(data: data),
+                                ],
+                              ] else
+                                const _EmptyCard(
+                                  message: 'Belum ada data remunerasi.',
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
+                ),
               ),
             ],
           ),

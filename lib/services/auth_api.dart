@@ -317,6 +317,7 @@ class HistoriLine {
     this.received = false,
     this.hasOrder = false,
     this.order = '',
+    this.detailId = '',
   });
 
   factory HistoriLine.fromJson(Map<String, dynamic> json) {
@@ -327,6 +328,7 @@ class HistoriLine {
       received: json['received'] == true,
       hasOrder: json['has_order'] == true,
       order: _text(json['order']),
+      detailId: _text(json['detail_id']),
     );
   }
 
@@ -336,6 +338,44 @@ class HistoriLine {
   final bool received;
   final bool hasOrder;
   final String order;
+  final String detailId;
+}
+
+class HasilRadData {
+  const HasilRadData({
+    this.id = '',
+    this.expertise = '',
+    this.images = const [],
+    this.ready = false,
+    this.message = '',
+  });
+
+  factory HasilRadData.fromJson(Map<String, dynamic> json) {
+    return HasilRadData(
+      id: _text(json['id']),
+      expertise: _text(json['expertise']),
+      images: [
+        if (json['images'] is List)
+          for (final item in json['images'] as List)
+            if (item is String && item.trim().isNotEmpty) item.trim(),
+      ],
+      ready: json['ready'] == true,
+      message: _text(json['message']),
+    );
+  }
+
+  final String id;
+  final String expertise;
+  final List<String> images;
+  final bool ready;
+  final String message;
+}
+
+class HasilRadLoad {
+  const HasilRadLoad({this.data, this.message});
+
+  final HasilRadData? data;
+  final String? message;
 }
 
 class HistoriVisit {
@@ -1041,6 +1081,34 @@ class AuthApi {
     }
   }
 
+  Future<List<String>> doctorRooms(String token) async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$baseUrl/api/doctor/rooms'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        return const [];
+      }
+      final raw = decoded['items'];
+      if (raw is! List) {
+        return const [];
+      }
+      return [
+        for (final item in raw)
+          if (item is String && item.trim().isNotEmpty) item.trim(),
+      ];
+    } on Object {
+      return const [];
+    }
+  }
+
   Future<DoctorPatientLoad> doctorPatients(
     String token,
     String area, {
@@ -1050,6 +1118,7 @@ class AuthApi {
     String patientName = '',
     String dateFrom = '',
     String dateTo = '',
+    String ruangan = '',
   }) async {
     try {
       final query = <String, String>{
@@ -1060,6 +1129,7 @@ class AuthApi {
         if (patientName.trim().isNotEmpty) 'patientname': patientName.trim(),
         if (dateFrom.trim().isNotEmpty) 'date_from': dateFrom.trim(),
         if (dateTo.trim().isNotEmpty) 'date_to': dateTo.trim(),
+        if (ruangan.trim().isNotEmpty) 'ruangan': ruangan.trim(),
       };
       final response = await _client
           .get(
@@ -1098,6 +1168,39 @@ class AuthApi {
       return const DoctorPatientLoad(message: 'Could not reach the server');
     } on Object {
       return const DoctorPatientLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<HasilRadLoad> hasilRad(
+    String token, {
+    required String id,
+  }) async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$baseUrl/api/doctor/hasil-rad').replace(
+              queryParameters: {'id': id.trim()},
+            ),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 30));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Hasil radiologi gagal dimuat';
+        return HasilRadLoad(message: message);
+      }
+      return HasilRadLoad(
+        data: HasilRadData.fromJson(Map<String, dynamic>.from(decoded)),
+      );
+    } on TimeoutException {
+      return const HasilRadLoad(message: 'Could not reach the server');
+    } on Object {
+      return const HasilRadLoad(message: 'Could not reach the server');
     }
   }
 
