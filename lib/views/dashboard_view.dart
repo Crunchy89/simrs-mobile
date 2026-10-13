@@ -108,10 +108,30 @@ class _DashboardViewState extends State<DashboardView> {
     if (!mounted) {
       return;
     }
+    final home = result.home;
+    if (home != null && !home.isDoctorAccount) {
+      setState(() {
+        _loading = false;
+        _home = null;
+        _error = 'Aplikasi mobile hanya untuk akun dokter atau admin.';
+      });
+      await _signOut();
+      return;
+    }
+    final denied = result.message != null &&
+        result.message!.toLowerCase().contains('hanya untuk akun dokter');
+    if (home == null && denied) {
+      setState(() {
+        _loading = false;
+        _error = result.message;
+      });
+      await _signOut();
+      return;
+    }
     setState(() {
       _loading = false;
-      _home = result.home;
-      _error = result.home == null
+      _home = home;
+      _error = home == null
           ? (result.message ?? 'Could not load the dashboard')
           : null;
     });

@@ -68,6 +68,12 @@ class StaffProfile {
     return name.isEmpty ? email : name;
   }
 
+  /// Phone app: DPJP (109, 110, 555) or admin (level 0).
+  bool get isDoctorAccount {
+    final code = level?.round();
+    return code == 0 || code == 109 || code == 110 || code == 555;
+  }
+
   String get initials {
     final parts = fullName
         .split(RegExp(r'\s+'))
@@ -671,6 +677,13 @@ class HomeScreen {
   }
 
   bool get isDoctorDashboard => kind == 'dpjp';
+
+  bool get isDoctorAccount =>
+      isDoctorDashboard ||
+      level == 0 ||
+      level == 109 ||
+      level == 110 ||
+      level == 555;
 }
 
 class HomeLoad {

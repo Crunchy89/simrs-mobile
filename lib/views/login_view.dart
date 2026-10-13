@@ -148,6 +148,23 @@ class _LoginViewState extends State<LoginView> {
     }
     setState(() => _isLoading = false);
     final token = outcome.token;
+    final user = outcome.user;
+    if (outcome.success &&
+        token != null &&
+        token.isNotEmpty &&
+        user != null &&
+        !user.isDoctorAccount) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Aplikasi mobile hanya untuk akun dokter atau admin.',
+            ),
+          ),
+        );
+      return;
+    }
     if (outcome.success && token != null && token.isNotEmpty) {
       await _offerBiometric(token);
       if (!mounted) {
