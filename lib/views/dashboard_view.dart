@@ -5,6 +5,7 @@ import 'package:simrs_mobile/services/critical_lab_socket.dart';
 import 'package:simrs_mobile/views/bed_view.dart';
 import 'package:simrs_mobile/views/doctor_histori_pelayanan_view.dart';
 import 'package:simrs_mobile/views/doctor_patients_view.dart';
+import 'package:simrs_mobile/views/doctor_remunerasi_view.dart';
 import 'package:simrs_mobile/views/help_view.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
@@ -241,6 +242,19 @@ class _DashboardViewState extends State<DashboardView> {
                             if (home.patients != null) ...[
                               const SizedBox(height: 20),
                               _PatientSummary(counts: home.patients!),
+                              const SizedBox(height: 12),
+                              _RemunerasiShortcut(
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => DoctorRemunerasiView(
+                                        token: widget.token,
+                                        authApi: widget.authApi,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
                             ],
                             const SizedBox(height: 24),
                             if (home.menu.isNotEmpty)
@@ -490,6 +504,66 @@ class _PatientSummary extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RemunerasiShortcut extends StatelessWidget {
+  const _RemunerasiShortcut({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Material(
+      color: colorScheme.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.payments_outlined,
+                  color: colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Remunerasi',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Lihat jasa medis / pencairan periode',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            ],
+          ),
         ),
       ),
     );
