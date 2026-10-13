@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
-import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -86,8 +85,7 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
     final colorScheme = theme.colorScheme;
     final isFiles = widget.kind == 'files';
 
-    return SwipeBackScope(
-      child: Scaffold(
+    return Scaffold(
         body: AppPage(
           child: Column(
             children: [
@@ -230,8 +228,7 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

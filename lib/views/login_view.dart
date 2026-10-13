@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:simrs_mobile/services/app_env.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
@@ -119,7 +120,7 @@ class _LoginViewState extends State<LoginView> {
       return;
     }
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      AppPageRoute<void>(
         builder: (context) => DashboardView(
           token: token,
           authApi: api,
@@ -332,7 +333,7 @@ class _LoginViewState extends State<LoginView> {
                                             final api =
                                                 widget.authApi ?? AuthApi();
                                             Navigator.of(context).push(
-                                              MaterialPageRoute<void>(
+                                              AppPageRoute<void>(
                                                 builder: (context) =>
                                                     ForgotPasswordView(
                                                       authApi: api,
@@ -373,7 +374,7 @@ class _LoginViewState extends State<LoginView> {
                       : () {
                           final api = widget.authApi ?? AuthApi();
                           Navigator.of(context).push(
-                            MaterialPageRoute<void>(
+                            AppPageRoute<void>(
                               builder: (context) => HelpView(authApi: api),
                             ),
                           );

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
-import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
 String _rupiah(num value) {
   final digits = value.round().abs().toString();
@@ -117,8 +116,7 @@ class _DoctorRemunerasiViewState extends State<DoctorRemunerasiView> {
     final colorScheme = theme.colorScheme;
     final data = _data;
 
-    return SwipeBackScope(
-      child: Scaffold(
+    return Scaffold(
         body: AppPage(
           child: Column(
             children: [
@@ -226,8 +224,7 @@ class _DoctorRemunerasiViewState extends State<DoctorRemunerasiView> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/services/critical_lab_socket.dart';
@@ -10,7 +11,6 @@ import 'package:simrs_mobile/views/help_view.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/profile_photo.dart';
-import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
 class DashboardView extends StatefulWidget {
   const DashboardView({
@@ -84,7 +84,7 @@ class _DashboardViewState extends State<DashboardView> {
 
   Future<void> _openProfile() async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      AppPageRoute<void>(
         builder: (context) => ProfileView(
           token: widget.token,
           authApi: widget.authApi,
@@ -181,7 +181,7 @@ class _DashboardViewState extends State<DashboardView> {
                             ? ''
                             : '${home.firstname} ${home.lastname}'.trim();
                         Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                          AppPageRoute<void>(
                             builder: (context) => HelpView(
                               authApi: widget.authApi,
                               token: widget.token,
@@ -246,7 +246,7 @@ class _DashboardViewState extends State<DashboardView> {
                               _RemunerasiShortcut(
                                 onTap: () {
                                   Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
+                                    AppPageRoute<void>(
                                       builder: (_) => DoctorRemunerasiView(
                                         token: widget.token,
                                         authApi: widget.authApi,
@@ -333,7 +333,7 @@ class _CriticalNotice extends StatelessWidget {
                       ? null
                       : () {
                           Navigator.of(context).push(
-                            MaterialPageRoute<void>(
+                            AppPageRoute<void>(
                               builder: (_) => DoctorHistoriPelayananView(
                                 token: token,
                                 authApi: authApi,
@@ -709,7 +709,7 @@ void openHomeEntry(
       entry.path == '/PelayananBedInfo' ||
       entry.path == '/PelayananBedInfoRanap';
   Navigator.of(context).push(
-    MaterialPageRoute<void>(
+    AppPageRoute<void>(
       builder: (context) {
         if (doctorArea != null) {
           return DoctorPatientsView(
@@ -766,8 +766,7 @@ class _MenuPage extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return SwipeBackScope(
-      child: Scaffold(
+    return Scaffold(
         body: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -830,8 +829,7 @@ class _MenuPage extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

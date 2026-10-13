@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
+import 'package:simrs_mobile/widgets/ios_pull_sheet.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
-import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
 class DoctorHistoriPelayananView extends StatefulWidget {
   const DoctorHistoriPelayananView({
@@ -58,10 +58,9 @@ class _DoctorHistoriPelayananViewState
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      isDismissible: true,
+      enableDrag: false,
+      backgroundColor: Colors.transparent,
       builder: (context) {
         return _VisitDetailSheet(
           visit: visit,
@@ -80,8 +79,7 @@ class _DoctorHistoriPelayananViewState
         ? 'Histori Pelayanan'
         : widget.patientName;
 
-    return SwipeBackScope(
-      child: Scaffold(
+    return Scaffold(
         body: AppPage(
           child: Column(
             children: [
@@ -164,8 +162,7 @@ class _DoctorHistoriPelayananViewState
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -278,9 +275,6 @@ class _VisitDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final bottom = MediaQuery.paddingOf(context).bottom;
     final sections = <(String, List<HistoriLine>, Color, String)>[
       ('Diagnosa', visit.diagnosa, const Color(0xFF1565C0), 'diagnosa'),
       ('Resep', visit.resep, const Color(0xFF2E7D32), 'resep'),
@@ -301,83 +295,39 @@ class _VisitDetailSheet extends StatelessWidget {
       ),
     ].where((s) => s.$2.isNotEmpty).toList();
 
-    return SafeArea(
-      top: false,
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.82,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 10),
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
+    return IosPullSheet(
+      title: visit.room.isEmpty ? 'Pelayanan' : visit.room,
+      subtitle: [
+        if (visit.at.isNotEmpty) visit.at,
+        if (visit.types.isNotEmpty) visit.types,
+      ].join(' · '),
+      buildBody: (context, _) {
+        if (sections.isEmpty) {
+          return [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 48, 24, 24),
+              child: Center(child: Text('Tidak ada detail pelayanan.')),
             ),
+          ];
+        }
+        return [
+          const SizedBox(height: 12),
+          for (final section in sections) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          visit.room.isEmpty ? 'Pelayanan' : visit.room,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          [
-                            if (visit.at.isNotEmpty) visit.at,
-                            if (visit.types.isNotEmpty) visit.types,
-                          ].join(' · '),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _SectionMenuCard(
+                title: section.$1,
+                color: section.$3,
+                lines: section.$2,
+                kind: section.$4,
+                token: token,
+                authApi: authApi,
               ),
             ),
-            const Divider(height: 1),
-            Expanded(
-              child: sections.isEmpty
-                  ? const Center(
-                      child: Text('Tidak ada detail pelayanan.'),
-                    )
-                  : ListView(
-                      padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottom),
-                      children: [
-                        for (final section in sections) ...[
-                          _SectionMenuCard(
-                            title: section.$1,
-                            color: section.$3,
-                            lines: section.$2,
-                            kind: section.$4,
-                            token: token,
-                            authApi: authApi,
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                      ],
-                    ),
-            ),
+            const SizedBox(height: 10),
           ],
-        ),
-      ),
+        ];
+      },
     );
   }
 }
@@ -404,10 +354,10 @@ class _SectionMenuCard extends StatelessWidget {
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
+        isDismissible: true,
+        useRootNavigator: true,
+        enableDrag: false,
+        backgroundColor: Colors.transparent,
         builder: (_) => _HasilLpkSheet(
           token: token,
           authApi: authApi,
@@ -421,10 +371,10 @@ class _SectionMenuCard extends StatelessWidget {
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
+        isDismissible: true,
+        useRootNavigator: true,
+        enableDrag: false,
+        backgroundColor: Colors.transparent,
         builder: (_) => _HasilRadSheet(
           token: token,
           authApi: authApi,
@@ -603,135 +553,103 @@ class _HasilLpkSheetState extends State<_HasilLpkSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final bottom = MediaQuery.paddingOf(context).bottom;
 
-    return SafeArea(
-      top: false,
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.78,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 10),
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
+    return IosPullSheet(
+      title: 'Hasil Patologi Klinik',
+      subtitle: widget.title,
+      initialSize: 0.8,
+      buildBody: (context, _) {
+        if (_loading) {
+          return const [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-              child: Row(
+              padding: EdgeInsets.fromLTRB(24, 48, 24, 24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ];
+        }
+        if (_error != null) {
+          return [
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Hasil Patologi Klinik',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          widget.title,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
+                  Text(_error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _load,
+                    child: const Text('Try again'),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_error!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: _load,
-                              child: const Text('Try again'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : _items.isEmpty
-                  ? const Center(child: Text('Belum ada hasil laboratorium.'))
-                  : ListView.separated(
-                      padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottom),
-                      itemCount: _items.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final row = _items[index];
-                        final accent = row.critical
-                            ? const Color(0xFFB42318)
-                            : colorScheme.onSurface;
-                        return Material(
-                          color: row.critical
-                              ? const Color(0xFFFFF1F0)
-                              : const Color(0xFFF7F8FA),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${index + 1}. ${row.name}',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: accent,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                _Meta(
-                                  label: 'Hasil',
-                                  value: row.hasil.isEmpty ? '—' : row.hasil,
-                                  emphasize: true,
-                                  color: accent,
-                                ),
-                                _Meta(
-                                  label: 'Flag',
-                                  value: row.flag.isEmpty ? '—' : row.flag,
-                                  color: accent,
-                                ),
-                                _Meta(
-                                  label: 'Satuan',
-                                  value: row.unit.isEmpty ? '—' : row.unit,
-                                ),
-                                _Meta(
-                                  label: 'Nilai rujukan',
-                                  value: row.normal.isEmpty ? '—' : row.normal,
-                                ),
-                              ],
+          ];
+        }
+        if (_items.isEmpty) {
+          return const [
+            Padding(
+              padding: EdgeInsets.fromLTRB(24, 48, 24, 24),
+              child: Center(child: Text('Belum ada hasil laboratorium.')),
+            ),
+          ];
+        }
+        return [
+          const SizedBox(height: 12),
+          for (var index = 0; index < _items.length; index++) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Builder(
+                builder: (context) {
+                  final row = _items[index];
+                  final accent = row.critical
+                      ? const Color(0xFFB42318)
+                      : colorScheme.onSurface;
+                  return Material(
+                    color: row.critical
+                        ? const Color(0xFFFFF1F0)
+                        : const Color(0xFFF7F8FA),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${index + 1}. ${row.name}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: accent,
                             ),
                           ),
-                        );
-                      },
+                          const SizedBox(height: 6),
+                          _Meta(
+                            label: 'Hasil',
+                            value: row.hasil.isEmpty ? '—' : row.hasil,
+                            emphasize: true,
+                            color: accent,
+                          ),
+                          _Meta(
+                            label: 'Flag',
+                            value: row.flag.isEmpty ? '—' : row.flag,
+                            color: accent,
+                          ),
+                          _Meta(
+                            label: 'Satuan',
+                            value: row.unit.isEmpty ? '—' : row.unit,
+                          ),
+                          _Meta(
+                            label: 'Nilai rujukan',
+                            value: row.normal.isEmpty ? '—' : row.normal,
+                          ),
+                        ],
+                      ),
                     ),
+                  );
+                },
+              ),
             ),
           ],
-        ),
-      ),
+        ];
+      },
     );
   }
 }
@@ -798,126 +716,85 @@ class _HasilRadSheetState extends State<_HasilRadSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final bottom = MediaQuery.paddingOf(context).bottom;
     final data = _data;
 
-    return SafeArea(
-      top: false,
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.82,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 10),
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
+    return IosPullSheet(
+      title: 'Radiologi Expertise',
+      subtitle: widget.title,
+      buildBody: (context, _) {
+        if (_loading) {
+          return const [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-              child: Row(
+              padding: EdgeInsets.fromLTRB(24, 48, 24, 24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ];
+        }
+        if (_error != null && data?.ready != true) {
+          return [
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Radiologi Expertise',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          widget.title,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
+                  Text(_error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _load,
+                    child: const Text('Try again'),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null && data?.ready != true
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_error!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: _load,
-                              child: const Text('Try again'),
-                            ),
-                          ],
-                        ),
+          ];
+        }
+        return [
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: (data?.expertise ?? '').isNotEmpty
+                ? Material(
+                    color: const Color(0xFFF7F8FA),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                        data!.expertise,
+                        style: theme.textTheme.bodyMedium,
                       ),
-                    )
-                  : ListView(
-                      padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottom),
-                      children: [
-                        if ((data?.expertise ?? '').isNotEmpty)
-                          Material(
-                            color: const Color(0xFFF7F8FA),
-                            borderRadius: BorderRadius.circular(12),
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Text(
-                                data!.expertise,
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                            ),
-                          )
-                        else
-                          Text(
-                            'Tidak ada teks expertise.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        if (data != null)
-                          for (final image in data.images) ...[
-                            const SizedBox(height: 12),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.network(
-                                _imageUrl(image),
-                                fit: BoxFit.contain,
-                                headers: {
-                                  'Authorization': 'Bearer ${widget.token}',
-                                },
-                                errorBuilder: (_, _, _) => Container(
-                                  height: 120,
-                                  alignment: Alignment.center,
-                                  color: const Color(0xFFF7F8FA),
-                                  child: const Text('Gambar gagal dimuat'),
-                                ),
-                              ),
-                            ),
-                          ],
-                      ],
                     ),
-            ),
-          ],
-        ),
-      ),
+                  )
+                : Text(
+                    'Tidak ada teks expertise.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+          ),
+          if (data != null)
+            for (final image in data.images) ...[
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    _imageUrl(image),
+                    fit: BoxFit.contain,
+                    headers: {
+                      'Authorization': 'Bearer ${widget.token}',
+                    },
+                    errorBuilder: (_, _, _) => Container(
+                      height: 120,
+                      alignment: Alignment.center,
+                      color: const Color(0xFFF7F8FA),
+                      child: const Text('Gambar gagal dimuat'),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+        ];
+      },
     );
   }
 }

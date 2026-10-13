@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/views/doctor_histori_pelayanan_view.dart';
 import 'package:simrs_mobile/views/doctor_patient_records_view.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
-import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
 class DoctorPatientDetailView extends StatelessWidget {
   const DoctorPatientDetailView({
@@ -25,8 +25,7 @@ class DoctorPatientDetailView extends StatelessWidget {
     final menus = _menusFor(patient.area);
     final initials = _initials(patient.patientName);
 
-    return SwipeBackScope(
-      child: Scaffold(
+    return Scaffold(
         body: AppPage(
           child: Column(
             children: [
@@ -199,14 +198,13 @@ class DoctorPatientDetailView extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   void _open(BuildContext context, _MenuItem item) {
     if (item.kind == 'visits') {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
+        AppPageRoute<void>(
           builder: (_) => DoctorHistoriPelayananView(
             token: token,
             authApi: authApi,
@@ -218,7 +216,7 @@ class DoctorPatientDetailView extends StatelessWidget {
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      AppPageRoute<void>(
         builder: (_) => DoctorPatientRecordsView(
           token: token,
           authApi: authApi,

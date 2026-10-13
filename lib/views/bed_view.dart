@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
-import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
 class BedView extends StatefulWidget {
   const BedView({super.key, required this.token, required this.authApi});
@@ -54,8 +53,7 @@ class _BedViewState extends State<BedView> {
           room,
     ];
 
-    return SwipeBackScope(
-      child: Scaffold(
+    return Scaffold(
         body: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -195,8 +193,7 @@ class _BedViewState extends State<BedView> {
           ),
         ),
       ),
-      ),
-    );
+      );
   }
 }
 

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:flutter/services.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/views/doctor_patient_detail_view.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
-import 'package:simrs_mobile/widgets/swipe_back_scope.dart';
 
 class DoctorPatientsView extends StatefulWidget {
   const DoctorPatientsView({
@@ -372,7 +372,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
 
   void _openDetail(DoctorPatient patient) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      AppPageRoute<void>(
         builder: (_) => DoctorPatientDetailView(
           token: widget.token,
           authApi: widget.authApi,
@@ -387,8 +387,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return SwipeBackScope(
-      child: Scaffold(
+    return Scaffold(
         body: AppPage(
             child: Column(
               children: [
@@ -656,8 +655,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
               ],
             ),
         ),
-      ),
-    );
+      );
   }
 }
 
