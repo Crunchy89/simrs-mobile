@@ -364,7 +364,7 @@ class _LoginHeader extends StatelessWidget {
         ),
         const SizedBox(height: 22),
         Text(
-          'SIMRS Depok',
+          'SIMRS Praya',
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w700,

@@ -38,7 +38,7 @@ void main() {
   testWidgets('Login view rejects empty credentials', (tester) async {
     await tester.pumpWidget(const MyApp());
 
-    expect(find.text('SIMRS Depok'), findsOneWidget);
+    expect(find.text('SIMRS Praya'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('sign-in-button')));
     await tester.pump();

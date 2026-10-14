@@ -1,7 +1,7 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Bundled login mark (always available offline).
-const kLoginLogoAsset = 'assets/login/depok.png';
+const kLoginLogoAsset = 'assets/login/logo_rsudp.png';
 
 /// Bundled sponsor marks in the same order as the SIMRS web login.
 const kLoginSponsorAssets = <String>[
@@ -13,11 +13,13 @@ const kLoginSponsorAssets = <String>[
 
 /// Maps SIMRS public paths (or flutter asset paths) onto bundled login images.
 const _bundledLoginAssetByPath = <String, String>{
+  'assets/login/logo_rsudp.png': 'assets/login/logo_rsudp.png',
   'assets/login/depok.png': 'assets/login/depok.png',
   'assets/login/logoAsa.png': 'assets/login/logoAsa.png',
   'assets/login/aprialideni.png': 'assets/login/aprialideni.png',
   'assets/login/logo.jpeg': 'assets/login/logo.jpeg',
   'assets/login/bsrefull.png': 'assets/login/bsrefull.png',
+  'assets/images/gallery/logo_rsudp.png': 'assets/login/logo_rsudp.png',
   'assets/images/gallery/depok.png': 'assets/login/depok.png',
   'assets/images/gallery/logoAsa.png': 'assets/login/logoAsa.png',
   'assets/images/aprialideni.png': 'assets/login/aprialideni.png',
@@ -37,7 +39,7 @@ String? envApiBaseUrl() {
   return value;
 }
 
-/// Login mark asset path. Falls back to the bundled Depok logo.
+/// Login mark asset path. Falls back to the bundled RSUD Praya logo.
 String envLoginLogoAsset() {
   if (!dotenv.isInitialized) {
     return kLoginLogoAsset;
