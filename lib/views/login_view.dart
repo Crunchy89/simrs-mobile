@@ -229,7 +229,7 @@ class _LoginViewState extends State<LoginView> {
                                   smartQuotesType: SmartQuotesType.disabled,
                                   autofillHints: const [AutofillHints.email],
                                   decoration: const InputDecoration(
-                                    hintText: 'name@rsud.local',
+                                    hintText: 'name@gmail.com',
                                   ),
                                   validator: (value) {
                                     final email = value?.trim() ?? '';
@@ -258,7 +258,7 @@ class _LoginViewState extends State<LoginView> {
                                   autofillHints: const [AutofillHints.password],
                                   onFieldSubmitted: (_) => _submit(),
                                   decoration: InputDecoration(
-                                    hintText: 'At least 6 characters',
+                                    hintText: 'At least 8 characters',
                                     suffixIcon: IconButton(
                                       tooltip: _obscurePassword
                                           ? 'Show password'
@@ -279,8 +279,8 @@ class _LoginViewState extends State<LoginView> {
                                     if (value == null || value.isEmpty) {
                                       return 'Enter your password';
                                     }
-                                    if (value.length < 6) {
-                                      return 'Password must be at least 6 characters';
+                                    if (value.length < 8) {
+                                      return 'Password must be at least 8 characters';
                                     }
                                     return null;
                                   },

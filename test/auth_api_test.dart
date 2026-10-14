@@ -21,7 +21,7 @@ void main() {
 
     final outcome = await api.login(
       username: 'user@rsud.local',
-      password: 'secret1',
+      password: 'secret12',
     );
 
     expect(outcome.success, isFalse);
@@ -83,8 +83,8 @@ void main() {
         expect(request.headers['Authorization'], 'Bearer test-token');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['old_password'], 'secret0');
-        expect(body['password'], 'secret1');
-        expect(body['password_confirm'], 'secret1');
+        expect(body['password'], 'secret12');
+        expect(body['password_confirm'], 'secret12');
         return http.Response(
           jsonEncode({'berhasil': true, 'pesan': 'Data Berhasil Diubah'}),
           200,
@@ -95,8 +95,8 @@ void main() {
     final result = await api.changePassword(
       'test-token',
       oldPassword: 'secret0',
-      password: 'secret1',
-      passwordConfirm: 'secret1',
+      password: 'secret12',
+      passwordConfirm: 'secret12',
     );
     expect(result.success, isTrue);
     expect(result.message, 'Data Berhasil Diubah');

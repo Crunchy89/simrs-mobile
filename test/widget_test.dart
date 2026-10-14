@@ -147,7 +147,7 @@ void main() {
         }
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['username'], 'user@rsud.local');
-        expect(body['password'], 'secret1');
+        expect(body['password'], 'secret12');
         return http.Response(
           jsonEncode({
             'berhasil': true,
@@ -165,7 +165,7 @@ void main() {
       find.byKey(const Key('username-field')),
       'user@rsud.local',
     );
-    await tester.enterText(find.byKey(const Key('password-field')), 'secret1');
+    await tester.enterText(find.byKey(const Key('password-field')), 'secret12');
     await tester.tap(find.byKey(const Key('sign-in-button')));
     await tester.pumpAndSettle();
 

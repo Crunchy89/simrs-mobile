@@ -101,8 +101,8 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
               ),
               validator: (value) {
                 final password = value ?? '';
-                if (password.length < 6 || password.length > 255) {
-                  return 'Password minimal 6 karakter';
+                if (password.length < 8 || password.length > 255) {
+                  return 'Password minimal 8 karakter';
                 }
                 return null;
               },
