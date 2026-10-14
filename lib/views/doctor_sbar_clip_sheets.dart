@@ -8,6 +8,93 @@ Future<List<String>> showClipRadiologiSheet({
   required AuthApi authApi,
   required String token,
   required String referenceNumber,
+}) {
+  return _showClipExpertiseSheet(
+    context: context,
+    authApi: authApi,
+    token: token,
+    referenceNumber: referenceNumber,
+    title: 'Radiologi',
+    emptyLabel: 'Belum ada data radiologi.',
+    loader: (api, tok, ref) => api.clipRadiologi(tok, referenceNumber: ref),
+  );
+}
+
+/// Opens Patologi Anatomi clip modal.
+Future<List<String>> showClipPatologiAnatomiSheet({
+  required BuildContext context,
+  required AuthApi authApi,
+  required String token,
+  required String referenceNumber,
+}) {
+  return _showClipExpertiseSheet(
+    context: context,
+    authApi: authApi,
+    token: token,
+    referenceNumber: referenceNumber,
+    title: 'Patologi Anatomi',
+    emptyLabel: 'Belum ada data Patologi Anatomi.',
+    loader: (api, tok, ref) =>
+        api.clipPatologiAnatomi(tok, referenceNumber: ref),
+  );
+}
+
+/// Opens Lab PK clip modal; returns selected `flag=hasil unit` snippets.
+Future<List<String>> showClipLabPkSheet({
+  required BuildContext context,
+  required AuthApi authApi,
+  required String token,
+  required String referenceNumber,
+}) {
+  return _showClipLabSheet(
+    context: context,
+    authApi: authApi,
+    token: token,
+    referenceNumber: referenceNumber,
+    title: 'Lab PK',
+    emptyLabel: 'Belum ada hasil Lab PK.',
+    loader: (api, tok, ref) => api.clipLabPk(tok, referenceNumber: ref),
+  );
+}
+
+/// Opens Lab Mikrobiologi / MK clip modal.
+Future<List<String>> showClipLabMikSheet({
+  required BuildContext context,
+  required AuthApi authApi,
+  required String token,
+  required String referenceNumber,
+}) {
+  return _showClipLabSheet(
+    context: context,
+    authApi: authApi,
+    token: token,
+    referenceNumber: referenceNumber,
+    title: 'Lab Mikrobiologi / MK',
+    emptyLabel: 'Belum ada hasil Lab Mikrobiologi.',
+    loader: (api, tok, ref) => api.clipLabMik(tok, referenceNumber: ref),
+  );
+}
+
+typedef _ClipRadLoader = Future<ClipRadLoad> Function(
+  AuthApi api,
+  String token,
+  String referenceNumber,
+);
+
+typedef _ClipLabLoader = Future<ClipLpkLoad> Function(
+  AuthApi api,
+  String token,
+  String referenceNumber,
+);
+
+Future<List<String>> _showClipExpertiseSheet({
+  required BuildContext context,
+  required AuthApi authApi,
+  required String token,
+  required String referenceNumber,
+  required String title,
+  required String emptyLabel,
+  required _ClipRadLoader loader,
 }) async {
   final result = await showModalBottomSheet<List<String>>(
     context: context,
@@ -18,18 +105,23 @@ Future<List<String>> showClipRadiologiSheet({
         authApi: authApi,
         token: token,
         referenceNumber: referenceNumber,
+        title: title,
+        emptyLabel: emptyLabel,
+        loader: loader,
       );
     },
   );
   return result ?? const [];
 }
 
-/// Opens Lab PK clip modal; returns selected `flag=hasil unit` snippets.
-Future<List<String>> showClipLabPkSheet({
+Future<List<String>> _showClipLabSheet({
   required BuildContext context,
   required AuthApi authApi,
   required String token,
   required String referenceNumber,
+  required String title,
+  required String emptyLabel,
+  required _ClipLabLoader loader,
 }) async {
   final result = await showModalBottomSheet<List<String>>(
     context: context,
@@ -40,6 +132,9 @@ Future<List<String>> showClipLabPkSheet({
         authApi: authApi,
         token: token,
         referenceNumber: referenceNumber,
+        title: title,
+        emptyLabel: emptyLabel,
+        loader: loader,
       );
     },
   );
@@ -51,11 +146,17 @@ class _ClipRadiologiSheet extends StatefulWidget {
     required this.authApi,
     required this.token,
     required this.referenceNumber,
+    required this.title,
+    required this.emptyLabel,
+    required this.loader,
   });
 
   final AuthApi authApi;
   final String token;
   final String referenceNumber;
+  final String title;
+  final String emptyLabel;
+  final _ClipRadLoader loader;
 
   @override
   State<_ClipRadiologiSheet> createState() => _ClipRadiologiSheetState();
@@ -78,9 +179,10 @@ class _ClipRadiologiSheetState extends State<_ClipRadiologiSheet> {
       _loading = true;
       _error = null;
     });
-    final result = await widget.authApi.clipRadiologi(
+    final result = await widget.loader(
+      widget.authApi,
       widget.token,
-      referenceNumber: widget.referenceNumber,
+      widget.referenceNumber,
     );
     if (!mounted) {
       return;
@@ -118,7 +220,7 @@ class _ClipRadiologiSheetState extends State<_ClipRadiologiSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return IosPullSheet(
-      title: 'Radiologi',
+      title: widget.title,
       subtitle: 'Pilih hasil untuk Background',
       initialSize: 0.88,
       buildBody: (context, bottomInset) {
@@ -145,10 +247,10 @@ class _ClipRadiologiSheetState extends State<_ClipRadiologiSheet> {
           ];
         }
         if (_items.isEmpty) {
-          return const [
+          return [
             Padding(
-              padding: EdgeInsets.fromLTRB(24, 48, 24, 24),
-              child: Center(child: Text('Belum ada data radiologi.')),
+              padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+              child: Center(child: Text(widget.emptyLabel)),
             ),
           ];
         }
@@ -166,7 +268,7 @@ class _ClipRadiologiSheetState extends State<_ClipRadiologiSheet> {
                       : (_) => _toggle(item),
                   controlAffinity: ListTileControlAffinity.leading,
                   title: Text(
-                    item.name.isEmpty ? 'Radiologi' : item.name,
+                    item.name.isEmpty ? widget.title : item.name,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -217,11 +319,17 @@ class _ClipLabPkSheet extends StatefulWidget {
     required this.authApi,
     required this.token,
     required this.referenceNumber,
+    required this.title,
+    required this.emptyLabel,
+    required this.loader,
   });
 
   final AuthApi authApi;
   final String token;
   final String referenceNumber;
+  final String title;
+  final String emptyLabel;
+  final _ClipLabLoader loader;
 
   @override
   State<_ClipLabPkSheet> createState() => _ClipLabPkSheetState();
@@ -244,9 +352,10 @@ class _ClipLabPkSheetState extends State<_ClipLabPkSheet> {
       _loading = true;
       _error = null;
     });
-    final result = await widget.authApi.clipLabPk(
+    final result = await widget.loader(
+      widget.authApi,
       widget.token,
-      referenceNumber: widget.referenceNumber,
+      widget.referenceNumber,
     );
     if (!mounted) {
       return;
@@ -288,7 +397,7 @@ class _ClipLabPkSheetState extends State<_ClipLabPkSheet> {
     final theme = Theme.of(context);
     final hasResults = _orders.any((o) => o.results.isNotEmpty);
     return IosPullSheet(
-      title: 'Lab PK',
+      title: widget.title,
       subtitle: 'Pilih hasil untuk Background',
       initialSize: 0.9,
       buildBody: (context, bottomInset) {
@@ -315,10 +424,10 @@ class _ClipLabPkSheetState extends State<_ClipLabPkSheet> {
           ];
         }
         if (!hasResults) {
-          return const [
+          return [
             Padding(
-              padding: EdgeInsets.fromLTRB(24, 48, 24, 24),
-              child: Center(child: Text('Belum ada hasil Lab PK.')),
+              padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+              child: Center(child: Text(widget.emptyLabel)),
             ),
           ];
         }

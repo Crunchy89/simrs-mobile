@@ -54,9 +54,10 @@ class _EresepSheetState extends State<_EresepSheet> {
   final _signa = TextEditingController(text: '1X1');
   final _cara = TextEditingController();
   Timer? _debounce;
+  Timer? _toastTimer;
   bool _saving = false;
-  String? _feedback;
-  bool _feedbackError = false;
+  String? _toastMessage;
+  _EresepToastKind _toastKind = _EresepToastKind.info;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
 
   final stt.SpeechToText _speech = stt.SpeechToText();
@@ -78,6 +79,7 @@ class _EresepSheetState extends State<_EresepSheet> {
   void dispose() {
     _wsSub?.cancel();
     _debounce?.cancel();
+    _toastTimer?.cancel();
     _speech.stop();
     _search.dispose();
     _qty.dispose();
@@ -130,9 +132,9 @@ class _EresepSheetState extends State<_EresepSheet> {
         if (!mounted) {
           return;
         }
-        _showFeedback(
+        _showToast(
           'Mikrofon / speech recognition tidak tersedia di perangkat ini',
-          error: true,
+          kind: _EresepToastKind.error,
         );
         return;
       }
@@ -189,19 +191,41 @@ class _EresepSheetState extends State<_EresepSheet> {
     _reloadLines();
   }
 
-  void _showFeedback(String message, {required bool error}) {
+  void _showToast(
+    String message, {
+    required _EresepToastKind kind,
+  }) {
+    _toastTimer?.cancel();
     setState(() {
-      _feedback = message;
-      _feedbackError = error;
+      _toastMessage = message;
+      _toastKind = kind;
     });
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: error ? Theme.of(context).colorScheme.error : null,
-        ),
-      );
+    _toastTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _toastMessage = null);
+    });
+  }
+
+  Color _toastBackground(_EresepToastKind kind, ColorScheme colors) {
+    return switch (kind) {
+      _EresepToastKind.create => const Color(0xFF1B7F4E),
+      _EresepToastKind.update => const Color(0xFF1D4E89),
+      _EresepToastKind.delete => const Color(0xFFB42318),
+      _EresepToastKind.error => colors.error,
+      _EresepToastKind.info => const Color(0xFF3F4A5A),
+    };
+  }
+
+  IconData _toastIcon(_EresepToastKind kind) {
+    return switch (kind) {
+      _EresepToastKind.create => Icons.check_circle_outline,
+      _EresepToastKind.update => Icons.edit_outlined,
+      _EresepToastKind.delete => Icons.delete_outline,
+      _EresepToastKind.error => Icons.error_outline,
+      _EresepToastKind.info => Icons.info_outline,
+    };
   }
 
   Future<void> _boot() async {
@@ -287,6 +311,13 @@ class _EresepSheetState extends State<_EresepSheet> {
   }
 
   void _startEdit(EresepLineItem line) {
+    if (!line.canEdit) {
+      _showToast(
+        'Resep sudah diberikan, tidak dapat diubah',
+        kind: _EresepToastKind.error,
+      );
+      return;
+    }
     setState(() {
       _editingId = line.id;
       _selected = ObatSearchItem(
@@ -348,7 +379,12 @@ class _EresepSheetState extends State<_EresepSheet> {
       return;
     }
     setState(() => _saving = false);
-    _showFeedback(result.message, error: !result.success);
+    _showToast(
+      result.message,
+      kind: result.success
+          ? (_editing ? _EresepToastKind.update : _EresepToastKind.create)
+          : _EresepToastKind.error,
+    );
     if (result.success) {
       setState(_clearForm);
       await _reloadLines();
@@ -356,6 +392,13 @@ class _EresepSheetState extends State<_EresepSheet> {
   }
 
   Future<void> _delete(EresepLineItem line) async {
+    if (!line.canEdit) {
+      _showToast(
+        'Resep sudah diberikan, tidak dapat dihapus',
+        kind: _EresepToastKind.error,
+      );
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
@@ -425,7 +468,12 @@ class _EresepSheetState extends State<_EresepSheet> {
     if (!mounted) {
       return;
     }
-    _showFeedback(result.message, error: !result.success);
+    _showToast(
+      result.message,
+      kind: result.success
+          ? _EresepToastKind.delete
+          : _EresepToastKind.error,
+    );
     if (result.success) {
       if (_editingId == line.id) {
         setState(_clearForm);
@@ -436,11 +484,15 @@ class _EresepSheetState extends State<_EresepSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return IosPullSheet(
-      title: 'E-Resep',
-      subtitle: widget.patient.patientName,
-      initialSize: 0.94,
-      buildBody: (context, bottomInset) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final toast = _toastMessage;
+    return Stack(
+      children: [
+        IosPullSheet(
+          title: 'E-Resep',
+          subtitle: widget.patient.patientName,
+          initialSize: 0.94,
+          buildBody: (context, bottomInset) {
         if (_loading) {
           return const [
             Padding(
@@ -470,33 +522,6 @@ class _EresepSheetState extends State<_EresepSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_feedback != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Material(
-                      color: _feedbackError
-                          ? theme.colorScheme.errorContainer
-                          : theme.colorScheme.primaryContainer
-                              .withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(10),
-                      child: ListTile(
-                        dense: true,
-                        leading: Icon(
-                          _feedbackError
-                              ? Icons.error_outline
-                              : Icons.check_circle_outline,
-                          color: _feedbackError
-                              ? theme.colorScheme.error
-                              : theme.colorScheme.primary,
-                        ),
-                        title: Text(_feedback!),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.close, size: 18),
-                          onPressed: () => setState(() => _feedback = null),
-                        ),
-                      ),
-                    ),
-                  ),
                 if (_editing)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -647,32 +672,92 @@ class _EresepSheetState extends State<_EresepSheet> {
                         if (line.signa.isNotEmpty) line.signa,
                         if (line.uom.isNotEmpty) line.uom,
                         if (line.caraPakai.isNotEmpty) line.caraPakai,
+                        if (!line.canEdit && line.status.isNotEmpty)
+                          line.status,
                       ].join(' · '),
                     ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Ubah',
-                          onPressed: _saving ? null : () => _startEdit(line),
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                        IconButton(
-                          tooltip: 'Hapus',
-                          onPressed: _saving ? null : () => _delete(line),
-                          icon: Icon(
-                            Icons.delete_outline,
-                            color: theme.colorScheme.error,
+                    trailing: line.canEdit
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Ubah',
+                                onPressed:
+                                    _saving ? null : () => _startEdit(line),
+                                icon: const Icon(Icons.edit_outlined),
+                              ),
+                              IconButton(
+                                tooltip: 'Hapus',
+                                onPressed:
+                                    _saving ? null : () => _delete(line),
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  color: theme.colorScheme.error,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Tooltip(
+                            message: line.status.isEmpty
+                                ? 'Sudah diberikan'
+                                : line.status,
+                            child: Icon(
+                              Icons.lock_outline,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ),
           SizedBox(height: 16 + bottomInset),
         ];
-      },
+          },
+        ),
+        if (toast != null)
+          Positioned(
+            left: 20,
+            right: 20,
+            top: MediaQuery.paddingOf(context).top + 72,
+            child: Material(
+              elevation: 8,
+              borderRadius: BorderRadius.circular(14),
+              color: _toastBackground(_toastKind, colorScheme),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      _toastIcon(_toastKind),
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        toast,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        _toastTimer?.cancel();
+                        setState(() => _toastMessage = null);
+                      },
+                      icon: const Icon(Icons.close, color: Colors.white, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
+
+enum _EresepToastKind { create, update, delete, error, info }

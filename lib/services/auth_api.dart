@@ -543,6 +543,33 @@ class HasilLpkLoad {
   final String? message;
 }
 
+class ClipAvailability {
+  const ClipAvailability({
+    this.radiologi = false,
+    this.labPk = false,
+    this.labMik = false,
+    this.patologiAnatomi = false,
+    this.message,
+  });
+
+  factory ClipAvailability.fromJson(Map<String, dynamic> json) {
+    return ClipAvailability(
+      radiologi: json['radiologi'] == true,
+      labPk: json['lab_pk'] == true,
+      labMik: json['lab_mik'] == true,
+      patologiAnatomi: json['patologi_anatomi'] == true,
+    );
+  }
+
+  final bool radiologi;
+  final bool labPk;
+  final bool labMik;
+  final bool patologiAnatomi;
+  final String? message;
+
+  bool get any => radiologi || labPk || labMik || patologiAnatomi;
+}
+
 class ClipRadItem {
   const ClipRadItem({
     required this.id,
@@ -801,6 +828,7 @@ class EresepSession {
     this.locationCode = '',
     this.locationName = '',
     this.area = '',
+    this.status = 'pending',
     this.message,
   });
 
@@ -819,6 +847,7 @@ class EresepSession {
       locationCode: _text(json['locationcode']),
       locationName: _text(json['locationname']),
       area: _text(json['area']),
+      status: _text(json['status']).isEmpty ? 'pending' : _text(json['status']),
     );
   }
 
@@ -835,7 +864,11 @@ class EresepSession {
   final String locationCode;
   final String locationName;
   final String area;
+  final String status;
   final String? message;
+
+  bool get canEdit => status.trim().toLowerCase().isEmpty ||
+      status.trim().toLowerCase() == 'pending';
 }
 
 class ObatSearchItem {
@@ -885,6 +918,7 @@ class EresepLineItem {
     this.batchNumber = '',
     this.expiredDate = '',
     this.at = '',
+    this.status = 'pending',
   });
 
   factory EresepLineItem.fromJson(Map<String, dynamic> json) {
@@ -900,6 +934,7 @@ class EresepLineItem {
       batchNumber: _text(json['batchnumber']),
       expiredDate: _text(json['expireddate']),
       at: _text(json['at']),
+      status: _text(json['status']).isEmpty ? 'pending' : _text(json['status']),
     );
   }
 
@@ -914,6 +949,12 @@ class EresepLineItem {
   final String batchNumber;
   final String expiredDate;
   final String at;
+  final String status;
+
+  /// Matches website: edit/delete only when header status is pending.
+  bool get canEdit =>
+      status.trim().toLowerCase().isEmpty ||
+      status.trim().toLowerCase() == 'pending';
 }
 
 class RemunerasiLine {
@@ -2017,6 +2058,38 @@ class AuthApi {
     }
   }
 
+  Future<ClipAvailability> clipAvailability(
+    String token, {
+    required String referenceNumber,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/doctor/clip/availability').replace(
+        queryParameters: {'referencenumber': referenceNumber},
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Cek data penunjang gagal';
+        return ClipAvailability(message: message);
+      }
+      return ClipAvailability.fromJson(Map<String, dynamic>.from(decoded));
+    } on TimeoutException {
+      return const ClipAvailability(message: 'Could not reach the server');
+    } on Exception {
+      return const ClipAvailability(message: 'Could not reach the server');
+    }
+  }
+
   Future<ClipRadLoad> clipRadiologi(
     String token, {
     required String referenceNumber,
@@ -2061,9 +2134,33 @@ class AuthApi {
   Future<ClipLpkLoad> clipLabPk(
     String token, {
     required String referenceNumber,
+  }) {
+    return _clipLab(
+      token,
+      path: '/api/doctor/clip/lab-pk',
+      referenceNumber: referenceNumber,
+      fallbackError: 'Data Lab PK gagal dimuat',
+    );
+  }
+
+  Future<ClipLpkLoad> clipLabMik(
+    String token, {
+    required String referenceNumber,
+  }) {
+    return _clipLab(
+      token,
+      path: '/api/doctor/clip/lab-mik',
+      referenceNumber: referenceNumber,
+      fallbackError: 'Data Lab Mikrobiologi gagal dimuat',
+    );
+  }
+
+  Future<ClipRadLoad> clipPatologiAnatomi(
+    String token, {
+    required String referenceNumber,
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl/api/doctor/clip/lab-pk').replace(
+      final uri = Uri.parse('$baseUrl/api/doctor/clip/patologi-anatomi').replace(
         queryParameters: {'referencenumber': referenceNumber},
       );
       final response = await _client
@@ -2079,7 +2176,50 @@ class AuthApi {
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
             ? decoded['pesan'] as String
-            : 'Data Lab PK gagal dimuat';
+            : 'Data Patologi Anatomi gagal dimuat';
+        return ClipRadLoad(message: message);
+      }
+      final raw = decoded['items'];
+      final items = <ClipRadItem>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              ClipRadItem.fromJson(item)
+            else if (item is Map)
+              ClipRadItem.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return ClipRadLoad(items: items);
+    } on TimeoutException {
+      return const ClipRadLoad(message: 'Could not reach the server');
+    } on Exception {
+      return const ClipRadLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<ClipLpkLoad> _clipLab(
+    String token, {
+    required String path,
+    required String referenceNumber,
+    required String fallbackError,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl$path').replace(
+        queryParameters: {'referencenumber': referenceNumber},
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 25));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : fallbackError;
         return ClipLpkLoad(message: message);
       }
       final raw = decoded['items'];

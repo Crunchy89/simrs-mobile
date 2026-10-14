@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/views/doctor_sbar_clip_sheets.dart';
@@ -16,22 +18,10 @@ Future<bool> showSbarSheet({
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (context) {
-      return IosPullSheet(
-        title: 'Form SBAR',
-        subtitle: patient.patientName.isEmpty
-            ? 'Situation · Background · Assessment · Recommendation'
-            : patient.patientName,
-        initialSize: 0.94,
-        buildBody: (context, bottomInset) {
-          return [
-            _SbarForm(
-              authApi: authApi,
-              token: token,
-              patient: patient,
-              bottomInset: bottomInset,
-            ),
-          ];
-        },
+      return _SbarSheet(
+        authApi: authApi,
+        token: token,
+        patient: patient,
       );
     },
   );
@@ -71,24 +61,22 @@ void _appendClips(TextEditingController controller, List<String> clips) {
   controller.selection = TextSelection.collapsed(offset: controller.text.length);
 }
 
-class _SbarForm extends StatefulWidget {
-  const _SbarForm({
+class _SbarSheet extends StatefulWidget {
+  const _SbarSheet({
     required this.authApi,
     required this.token,
     required this.patient,
-    required this.bottomInset,
   });
 
   final AuthApi authApi;
   final String token;
   final DoctorPatient patient;
-  final double bottomInset;
 
   @override
-  State<_SbarForm> createState() => _SbarFormState();
+  State<_SbarSheet> createState() => _SbarSheetState();
 }
 
-class _SbarFormState extends State<_SbarForm> {
+class _SbarSheetState extends State<_SbarSheet> {
   late DateTime _at;
   final _situation = TextEditingController();
   final _background = TextEditingController();
@@ -96,17 +84,71 @@ class _SbarFormState extends State<_SbarForm> {
   final _recommendation = TextEditingController();
   final _instruksi = TextEditingController();
   bool _saving = false;
+  Timer? _toastTimer;
+  String? _toastMessage;
+  _SbarToastKind _toastKind = _SbarToastKind.info;
 
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _speechReady = false;
   String? _listeningField;
   String _baseBeforeListen = '';
+  ClipAvailability _clips = const ClipAvailability();
 
   @override
   void initState() {
     super.initState();
     _at = DateTime.now();
     _initSpeech();
+    _loadClipAvailability();
+  }
+
+  void _showToast(
+    String message, {
+    required _SbarToastKind kind,
+    Duration hideAfter = const Duration(seconds: 3),
+  }) {
+    _toastTimer?.cancel();
+    setState(() {
+      _toastMessage = message;
+      _toastKind = kind;
+    });
+    _toastTimer = Timer(hideAfter, () {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _toastMessage = null);
+    });
+  }
+
+  Color _toastBackground(_SbarToastKind kind, ColorScheme colors) {
+    return switch (kind) {
+      _SbarToastKind.create => const Color(0xFF1B7F4E),
+      _SbarToastKind.error => colors.error,
+      _SbarToastKind.info => const Color(0xFF3F4A5A),
+    };
+  }
+
+  IconData _toastIcon(_SbarToastKind kind) {
+    return switch (kind) {
+      _SbarToastKind.create => Icons.check_circle_outline,
+      _SbarToastKind.error => Icons.error_outline,
+      _SbarToastKind.info => Icons.info_outline,
+    };
+  }
+
+  Future<void> _loadClipAvailability() async {
+    final ref = widget.patient.visitReference.trim();
+    if (ref.isEmpty) {
+      return;
+    }
+    final result = await widget.authApi.clipAvailability(
+      widget.token,
+      referenceNumber: ref,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() => _clips = result);
   }
 
   Future<void> _initSpeech() async {
@@ -134,6 +176,7 @@ class _SbarFormState extends State<_SbarForm> {
 
   @override
   void dispose() {
+    _toastTimer?.cancel();
     _speech.stop();
     _situation.dispose();
     _background.dispose();
@@ -173,15 +216,10 @@ class _SbarFormState extends State<_SbarForm> {
         if (!mounted) {
           return;
         }
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Mikrofon / speech recognition tidak tersedia di perangkat ini',
-              ),
-            ),
-          );
+        _showToast(
+          'Mikrofon / speech recognition tidak tersedia di perangkat ini',
+          kind: _SbarToastKind.error,
+        );
         return;
       }
     }
@@ -253,11 +291,10 @@ class _SbarFormState extends State<_SbarForm> {
   Future<void> _openRadiologi() async {
     final ref = widget.patient.visitReference.trim();
     if (ref.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Nomor referensi kunjungan kosong')),
-        );
+      _showToast(
+        'Nomor referensi kunjungan kosong',
+        kind: _SbarToastKind.error,
+      );
       return;
     }
     final clips = await showClipRadiologiSheet(
@@ -275,17 +312,47 @@ class _SbarFormState extends State<_SbarForm> {
   Future<void> _openLabPk() async {
     final ref = widget.patient.visitReference.trim();
     if (ref.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Nomor referensi kunjungan kosong')),
-        );
-      return;
-    }
-    if (!mounted) {
+      _showToast(
+        'Nomor referensi kunjungan kosong',
+        kind: _SbarToastKind.error,
+      );
       return;
     }
     final clips = await showClipLabPkSheet(
+      context: context,
+      authApi: widget.authApi,
+      token: widget.token,
+      referenceNumber: ref,
+    );
+    if (!mounted || clips.isEmpty) {
+      return;
+    }
+    setState(() => _appendClips(_background, clips));
+  }
+
+  Future<void> _openLabMik() async {
+    final ref = widget.patient.visitReference.trim();
+    if (ref.isEmpty) {
+      return;
+    }
+    final clips = await showClipLabMikSheet(
+      context: context,
+      authApi: widget.authApi,
+      token: widget.token,
+      referenceNumber: ref,
+    );
+    if (!mounted || clips.isEmpty) {
+      return;
+    }
+    setState(() => _appendClips(_background, clips));
+  }
+
+  Future<void> _openPatologiAnatomi() async {
+    final ref = widget.patient.visitReference.trim();
+    if (ref.isEmpty) {
+      return;
+    }
+    final clips = await showClipPatologiAnatomiSheet(
       context: context,
       authApi: widget.authApi,
       token: widget.token,
@@ -309,11 +376,10 @@ class _SbarFormState extends State<_SbarForm> {
     }
     final ref = widget.patient.visitReference.trim();
     if (ref.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Nomor referensi kunjungan kosong')),
-        );
+      _showToast(
+        'Nomor referensi kunjungan kosong',
+        kind: _SbarToastKind.error,
+      );
       return;
     }
     setState(() => _saving = true);
@@ -336,87 +402,177 @@ class _SbarFormState extends State<_SbarForm> {
       return;
     }
     setState(() => _saving = false);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(result.message)));
     if (result.success) {
+      _showToast(
+        result.message,
+        kind: _SbarToastKind.create,
+        hideAfter: const Duration(milliseconds: 1400),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      if (!mounted) {
+        return;
+      }
       Navigator.of(context).pop(true);
+      return;
     }
+    _showToast(result.message, kind: _SbarToastKind.error);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + widget.bottomInset),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Tanggal Jam', style: theme.textTheme.labelLarge),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: _pickDateTime,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(_formatWebsite(_at)),
+    final colorScheme = Theme.of(context).colorScheme;
+    final toast = _toastMessage;
+    return Stack(
+      children: [
+        IosPullSheet(
+          title: 'Form SBAR',
+          subtitle: widget.patient.patientName.isEmpty
+              ? 'Situation · Background · Assessment · Recommendation'
+              : widget.patient.patientName,
+          initialSize: 0.94,
+          buildBody: (context, bottomInset) {
+            final theme = Theme.of(context);
+            return [
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + bottomInset),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Tanggal Jam', style: theme.textTheme.labelLarge),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _pickDateTime,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(_formatWebsite(_at)),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _VoiceField(
+                      label: 'Situation',
+                      controller: _situation,
+                      listening: _listeningField == 'situation',
+                      onMic: () => _toggleVoice('situation'),
+                    ),
+                    const SizedBox(height: 14),
+                    _VoiceField(
+                      label: 'Background',
+                      controller: _background,
+                      listening: _listeningField == 'background',
+                      onMic: () => _toggleVoice('background'),
+                      trailing: [
+                        if (_clips.radiologi)
+                          TextButton.icon(
+                            onPressed: _openRadiologi,
+                            icon: const Icon(Icons.image_outlined, size: 18),
+                            label: const Text('Radiologi'),
+                          ),
+                        if (_clips.labPk)
+                          TextButton.icon(
+                            onPressed: _openLabPk,
+                            icon: const Icon(Icons.science_outlined, size: 18),
+                            label: const Text('Lab PK'),
+                          ),
+                        if (_clips.labMik)
+                          TextButton.icon(
+                            onPressed: _openLabMik,
+                            icon: const Icon(Icons.biotech_outlined, size: 18),
+                            label: const Text('Lab Mikrobiologi / MK'),
+                          ),
+                        if (_clips.patologiAnatomi)
+                          TextButton.icon(
+                            onPressed: _openPatologiAnatomi,
+                            icon: const Icon(
+                              Icons.coronavirus_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Patologi Anatomi'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    _VoiceField(
+                      label: 'Assessment',
+                      controller: _assessment,
+                      listening: _listeningField == 'assessment',
+                      onMic: () => _toggleVoice('assessment'),
+                    ),
+                    const SizedBox(height: 14),
+                    _VoiceField(
+                      label: 'Recommendation',
+                      controller: _recommendation,
+                      listening: _listeningField == 'recommendation',
+                      onMic: () => _toggleVoice('recommendation'),
+                    ),
+                    const SizedBox(height: 14),
+                    _Field(
+                      label: 'Instruksi PPA Termasuk Pasca Bedah',
+                      controller: _instruksi,
+                      minLines: 3,
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: _saving ? null : _save,
+                      child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+                    ),
+                  ],
+                ),
+              ),
+            ];
+          },
+        ),
+        if (toast != null)
+          Positioned(
+            left: 20,
+            right: 20,
+            top: MediaQuery.paddingOf(context).top + 72,
+            child: Material(
+              elevation: 8,
+              borderRadius: BorderRadius.circular(14),
+              color: _toastBackground(_toastKind, colorScheme),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      _toastIcon(_toastKind),
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        toast,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        _toastTimer?.cancel();
+                        setState(() => _toastMessage = null);
+                      },
+                      icon: const Icon(
+                        Icons.close,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 16),
-          _VoiceField(
-            label: 'Situation',
-            controller: _situation,
-            listening: _listeningField == 'situation',
-            onMic: () => _toggleVoice('situation'),
-          ),
-          const SizedBox(height: 14),
-          _VoiceField(
-            label: 'Background',
-            controller: _background,
-            listening: _listeningField == 'background',
-            onMic: () => _toggleVoice('background'),
-            trailing: [
-              TextButton.icon(
-                onPressed: _openRadiologi,
-                icon: const Icon(Icons.image_outlined, size: 18),
-                label: const Text('Radiologi'),
-              ),
-              TextButton.icon(
-                onPressed: _openLabPk,
-                icon: const Icon(Icons.science_outlined, size: 18),
-                label: const Text('Lab PK'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          _VoiceField(
-            label: 'Assessment',
-            controller: _assessment,
-            listening: _listeningField == 'assessment',
-            onMic: () => _toggleVoice('assessment'),
-          ),
-          const SizedBox(height: 14),
-          _VoiceField(
-            label: 'Recommendation',
-            controller: _recommendation,
-            listening: _listeningField == 'recommendation',
-            onMic: () => _toggleVoice('recommendation'),
-          ),
-          const SizedBox(height: 14),
-          _Field(
-            label: 'Instruksi PPA Termasuk Pasca Bedah',
-            controller: _instruksi,
-            minLines: 3,
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
+
+enum _SbarToastKind { create, error, info }
 
 class _VoiceField extends StatelessWidget {
   const _VoiceField({
