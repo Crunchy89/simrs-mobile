@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/views/doctor_tbak_sheet.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
+import 'package:simrs_mobile/widgets/app_skeleton.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -221,7 +222,7 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
               Expanded(
                 child: FadeScroll(
                 child: _loading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const AppSkeletonList()
                     : _error != null
                     ? Center(
                         child: Padding(

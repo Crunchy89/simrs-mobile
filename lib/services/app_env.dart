@@ -1,27 +1,30 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Bundled login mark (always available offline).
-const kLoginLogoAsset = 'assets/login/logo_rsudp.png';
+const kLoginLogoAsset = 'assets/login/logo_rsudp.webp';
 
 /// Bundled sponsor marks in the same order as the SIMRS web login.
 const kLoginSponsorAssets = <String>[
   'assets/login/aprialideni.png',
   'assets/login/logo.jpeg',
-  'assets/login/logo_rsudp.png',
+  'assets/login/logo_rsudp.webp',
   'assets/login/bsrefull.png',
 ];
 
 /// Maps SIMRS public paths (or flutter asset paths) onto bundled login images.
 const _bundledLoginAssetByPath = <String, String>{
-  'assets/login/logo_rsudp.png': 'assets/login/logo_rsudp.png',
-  'assets/login/depok.png': 'assets/login/depok.png',
-  'assets/login/logoAsa.png': 'assets/login/logoAsa.png',
+  'assets/login/logo_rsudp.png': 'assets/login/logo_rsudp.webp',
+  'assets/login/logo_rsudp.webp': 'assets/login/logo_rsudp.webp',
+  'assets/login/depok.png': 'assets/login/depok.webp',
+  'assets/login/depok.webp': 'assets/login/depok.webp',
+  'assets/login/logoAsa.png': 'assets/login/logoAsa.webp',
+  'assets/login/logoAsa.webp': 'assets/login/logoAsa.webp',
   'assets/login/aprialideni.png': 'assets/login/aprialideni.png',
   'assets/login/logo.jpeg': 'assets/login/logo.jpeg',
   'assets/login/bsrefull.png': 'assets/login/bsrefull.png',
-  'assets/images/gallery/logo_rsudp.png': 'assets/login/logo_rsudp.png',
-  'assets/images/gallery/depok.png': 'assets/login/depok.png',
-  'assets/images/gallery/logoAsa.png': 'assets/login/logo_rsudp.png',
+  'assets/images/gallery/logo_rsudp.png': 'assets/login/logo_rsudp.webp',
+  'assets/images/gallery/depok.png': 'assets/login/depok.webp',
+  'assets/images/gallery/logoAsa.png': 'assets/login/logo_rsudp.webp',
   'assets/images/aprialideni.png': 'assets/login/aprialideni.png',
   'assets/images/logo.jpeg': 'assets/login/logo.jpeg',
   'assets/images/bsrefull.png': 'assets/login/bsrefull.png',

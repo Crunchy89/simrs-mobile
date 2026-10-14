@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
+import 'package:simrs_mobile/services/menu_assets.dart';
 import 'package:simrs_mobile/views/bed_view.dart';
 import 'package:simrs_mobile/views/doctor_patients_view.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
+import 'package:simrs_mobile/widgets/app_skeleton.dart';
 import 'package:simrs_mobile/widgets/confirm_sign_out.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/profile_photo.dart';
@@ -203,7 +205,7 @@ class _DashboardViewState extends State<DashboardView> {
               ),
               Expanded(
                 child: _loading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const AppSkeletonHome()
                     : home == null
                     ? _DashboardMessage(message: _error!, onRetry: _load)
                     : RefreshIndicator(
@@ -224,7 +226,6 @@ class _DashboardViewState extends State<DashboardView> {
                             if (home.menu.isNotEmpty)
                               _MenuGrid(
                                 entries: home.menu,
-                                assetBase: widget.authApi.baseUrl,
                                 counts: home.patients,
                                 onOpen: _openEntry,
                               )
@@ -410,13 +411,11 @@ class _CountChip extends StatelessWidget {
 class _MenuGrid extends StatelessWidget {
   const _MenuGrid({
     required this.entries,
-    required this.assetBase,
     required this.onOpen,
     this.counts,
   });
 
   final List<HomeEntry> entries;
-  final String assetBase;
   final ValueChanged<HomeEntry> onOpen;
   final PatientCounts? counts;
 
@@ -448,9 +447,8 @@ class _MenuGrid extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _MenuIcon(
-                      url: menuIconUrl(assetBase, entry.icon),
                       title: entry.title,
-                      asset: _localMenuAsset(entry),
+                      asset: localMenuAssetFor(entry),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -496,15 +494,6 @@ int? _menuCount(HomeEntry entry, PatientCounts? counts) {
   }
 }
 
-String? _localMenuAsset(HomeEntry entry) {
-  final id = entry.id.toLowerCase();
-  final title = entry.title.toLowerCase();
-  if (id == 'pulang' || title.contains('pulang')) {
-    return 'assets/branding/pasien_pulang.jpeg';
-  }
-  return null;
-}
-
 void openHomeEntry(
   BuildContext context, {
   required HomeEntry entry,
@@ -537,7 +526,6 @@ void openHomeEntry(
         }
         return _MenuPage(
           entry: entry,
-          assetBase: authApi.baseUrl,
           token: token,
           authApi: authApi,
         );
@@ -564,13 +552,11 @@ class _BrowserWorkNote extends StatelessWidget {
 class _MenuPage extends StatelessWidget {
   const _MenuPage({
     required this.entry,
-    required this.assetBase,
     required this.token,
     required this.authApi,
   });
 
   final HomeEntry entry;
-  final String assetBase;
   final String token;
   final AuthApi authApi;
 
@@ -625,7 +611,6 @@ class _MenuPage extends StatelessWidget {
                           children: [
                             _MenuGrid(
                               entries: entry.children,
-                              assetBase: assetBase,
                               onOpen: (child) {
                                 openHomeEntry(
                                   context,
@@ -648,12 +633,10 @@ class _MenuPage extends StatelessWidget {
 
 class _MenuIcon extends StatelessWidget {
   const _MenuIcon({
-    required this.url,
     required this.title,
     this.asset,
   });
 
-  final String url;
   final String title;
   final String? asset;
 
@@ -669,21 +652,14 @@ class _MenuIcon extends StatelessWidget {
     final local = asset?.trim() ?? '';
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
-      child: local.isNotEmpty
-          ? Image.asset(
+      child: local.isEmpty
+          ? fallback
+          : Image.asset(
               local,
               width: double.infinity,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) => fallback,
-            )
-          : url.isEmpty
-              ? fallback
-              : Image.network(
-                  url,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => fallback,
-                ),
+            ),
     );
   }
 }

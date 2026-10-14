@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
+import 'package:simrs_mobile/widgets/app_skeleton.dart';
 import 'package:simrs_mobile/widgets/ios_pull_sheet.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 
@@ -111,7 +112,7 @@ class _DoctorHistoriPelayananViewState
               ),
               Expanded(
                 child: _loading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const AppSkeletonList()
                     : _error != null
                     ? Center(
                         child: Padding(
@@ -561,9 +562,9 @@ class _HasilLpkSheetState extends State<_HasilLpkSheet> {
       buildBody: (context, _) {
         if (_loading) {
           return const [
-            Padding(
-              padding: EdgeInsets.fromLTRB(24, 48, 24, 24),
-              child: Center(child: CircularProgressIndicator()),
+            SizedBox(
+              height: 360,
+              child: AppSkeletonList(itemCount: 4),
             ),
           ];
         }
@@ -724,9 +725,9 @@ class _HasilRadSheetState extends State<_HasilRadSheet> {
       buildBody: (context, _) {
         if (_loading) {
           return const [
-            Padding(
-              padding: EdgeInsets.fromLTRB(24, 48, 24, 24),
-              child: Center(child: CircularProgressIndicator()),
+            SizedBox(
+              height: 360,
+              child: AppSkeletonList(itemCount: 4),
             ),
           ];
         }

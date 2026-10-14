@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/views/doctor_patient_detail_view.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
+import 'package:simrs_mobile/widgets/app_skeleton.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 
 class DoctorPatientsView extends StatefulWidget {
@@ -302,7 +303,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                 Expanded(
                   child: FadeScroll(
                   child: _loading
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const AppSkeletonList()
                       : _error != null && _items.isEmpty
                       ? Center(
                           child: Padding(

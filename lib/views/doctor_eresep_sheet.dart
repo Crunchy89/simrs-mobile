@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
+import 'package:simrs_mobile/widgets/app_skeleton.dart';
 import 'package:simrs_mobile/widgets/ios_pull_sheet.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
@@ -473,9 +474,9 @@ class _EresepSheetState extends State<_EresepSheet> {
           buildBody: (context, bottomInset) {
         if (_loading) {
           return const [
-            Padding(
-              padding: EdgeInsets.fromLTRB(24, 48, 24, 24),
-              child: Center(child: CircularProgressIndicator()),
+            SizedBox(
+              height: 360,
+              child: AppSkeletonList(itemCount: 4),
             ),
           ];
         }
