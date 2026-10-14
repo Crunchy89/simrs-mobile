@@ -138,7 +138,8 @@ class _DoctorRemunerasiViewState extends State<DoctorRemunerasiView> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: _bulan,
+                        key: ValueKey('remunerasi-bulan-$_bulan'),
+                        initialValue: _bulan,
                         decoration: const InputDecoration(
                           labelText: 'Bulan',
                           isDense: true,
@@ -158,7 +159,8 @@ class _DoctorRemunerasiViewState extends State<DoctorRemunerasiView> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: DropdownButtonFormField<int>(
-                        value: _tahun,
+                        key: ValueKey('remunerasi-tahun-$_tahun'),
+                        initialValue: _tahun,
                         decoration: const InputDecoration(
                           labelText: 'Tahun',
                           isDense: true,
