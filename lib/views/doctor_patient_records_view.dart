@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
+import 'package:simrs_mobile/views/doctor_tbak_sheet.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -84,6 +85,7 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isFiles = widget.kind == 'files';
+    final canTbak = widget.kind == 'cppt';
 
     return Scaffold(
         body: AppPage(
@@ -215,6 +217,32 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
                                               item.body,
                                               style: theme.textTheme.bodyMedium,
                                             ),
+                                          ],
+                                          if (canTbak) ...[
+                                            const SizedBox(height: 12),
+                                            Align(
+                                              alignment: Alignment.centerLeft,
+                                              child: FilledButton.tonal(
+                                                onPressed: () async {
+                                                  final saved =
+                                                      await showTbakSheet(
+                                                    context: context,
+                                                    authApi: widget.authApi,
+                                                    token: widget.token,
+                                                    record: item,
+                                                  );
+                                                  if (saved && mounted) {
+                                                    await _load();
+                                                  }
+                                                },
+                                                child: const Text('TBAK'),
+                                              ),
+                                            ),
+                                            if (item.tbak != null &&
+                                                !item.tbak!.isEmpty) ...[
+                                              const SizedBox(height: 12),
+                                              _TbakSummary(tbak: item.tbak!),
+                                            ],
                                           ],
                                         ],
                                       ),
@@ -497,6 +525,101 @@ class _PreviewError extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TbakSummary extends StatelessWidget {
+  const _TbakSummary({required this.tbak});
+
+  final DoctorTbak tbak;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'TBAK (Tulis Baca Konfirmasi Kembali)',
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _TbakColumn(
+                  title: 'Pemberi instruksi',
+                  at: tbak.pemberiAt,
+                  name: tbak.pemberi,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _TbakColumn(
+                  title: 'Penerima instruksi',
+                  at: tbak.penerimaAt,
+                  name: tbak.penerima,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TbakColumn extends StatelessWidget {
+  const _TbakColumn({
+    required this.title,
+    required this.at,
+    required this.name,
+  });
+
+  final String title;
+  final String at;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.labelMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          at.isEmpty ? '—' : at,
+          style: theme.textTheme.bodySmall?.copyWith(color: muted),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          name.isEmpty ? '—' : name,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }

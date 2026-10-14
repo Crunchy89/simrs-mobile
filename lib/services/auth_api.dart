@@ -217,6 +217,7 @@ class DoctorPatient {
     required this.status,
     required this.at,
     this.journal = '',
+    this.reference = '',
     required this.area,
   });
 
@@ -231,6 +232,7 @@ class DoctorPatient {
       status: _text(json['status']),
       at: _text(json['at']),
       journal: _text(json['journalnumber']),
+      reference: _text(json['referencenumber']),
       area: _text(json['area']),
     );
   }
@@ -244,7 +246,15 @@ class DoctorPatient {
   final String status;
   final String at;
   final String journal;
+
+  /// Visit key for RME CPPT/files (website readCPPT). Prefer over [journal]
+  /// for ranap — journalnumber is often a room-transfer id.
+  final String reference;
   final String area;
+
+  /// Key used by Histori CPPT Terintegrasi / History File (matches website).
+  String get visitReference =>
+      reference.isNotEmpty ? reference : journal;
 }
 
 class DoctorPatientLoad {
@@ -265,6 +275,38 @@ class DoctorPatientLoad {
   bool get hasMore => page * limit < total;
 }
 
+class DoctorTbak {
+  const DoctorTbak({
+    this.pemberiAt = '',
+    this.pemberi = '',
+    this.penerimaAt = '',
+    this.penerima = '',
+  });
+
+  factory DoctorTbak.fromJson(Map<String, dynamic>? json) {
+    if (json == null) {
+      return const DoctorTbak();
+    }
+    return DoctorTbak(
+      pemberiAt: _text(json['pemberi_at']),
+      pemberi: _text(json['pemberi']),
+      penerimaAt: _text(json['penerima_at']),
+      penerima: _text(json['penerima']),
+    );
+  }
+
+  final String pemberiAt;
+  final String pemberi;
+  final String penerimaAt;
+  final String penerima;
+
+  bool get isEmpty =>
+      pemberiAt.isEmpty &&
+      pemberi.isEmpty &&
+      penerimaAt.isEmpty &&
+      penerima.isEmpty;
+}
+
 class DoctorRecord {
   const DoctorRecord({
     required this.id,
@@ -275,9 +317,11 @@ class DoctorRecord {
     this.meta = '',
     this.url = '',
     this.format = '',
+    this.tbak,
   });
 
   factory DoctorRecord.fromJson(Map<String, dynamic> json) {
+    final tbakRaw = json['tbak'];
     return DoctorRecord(
       id: json['id'] is num ? (json['id'] as num).toInt() : 0,
       title: _text(json['title']),
@@ -287,6 +331,11 @@ class DoctorRecord {
       meta: _text(json['meta']),
       url: _text(json['url']),
       format: _text(json['format']),
+      tbak: tbakRaw is Map<String, dynamic>
+          ? DoctorTbak.fromJson(tbakRaw)
+          : tbakRaw is Map
+          ? DoctorTbak.fromJson(Map<String, dynamic>.from(tbakRaw))
+          : null,
     );
   }
 
@@ -298,6 +347,7 @@ class DoctorRecord {
   final String meta;
   final String url;
   final String format;
+  final DoctorTbak? tbak;
 
   bool get isImage => format == 'image';
   bool get isPdf => format == 'pdf';
@@ -1422,6 +1472,97 @@ class AuthApi {
       return const DoctorRecordLoad(message: 'Could not reach the server');
     } on Object {
       return const DoctorRecordLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<({List<String> items, String defaultPenerima, String? message})>
+      tbakStaff(String token) async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$baseUrl/api/doctor/tbak/staff'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Daftar staf gagal dimuat';
+        return (items: const <String>[], defaultPenerima: '', message: message);
+      }
+      final raw = decoded['items'];
+      final items = <String>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is String && item.trim().isNotEmpty) item.trim(),
+      ];
+      return (
+        items: items,
+        defaultPenerima: _text(decoded['default_penerima']),
+        message: null,
+      );
+    } on TimeoutException {
+      return (
+        items: const <String>[],
+        defaultPenerima: '',
+        message: 'Could not reach the server',
+      );
+    } on Exception {
+      return (
+        items: const <String>[],
+        defaultPenerima: '',
+        message: 'Could not reach the server',
+      );
+    }
+  }
+
+  Future<({bool success, String message})> storeTbak(
+    String token, {
+    required int idCppt,
+    required String tanggalJamPemberi,
+    required String pemberi,
+    required String tanggalJamPenerima,
+    required String penerima,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/api/doctor/cppt/tbak'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'id_cppt': idCppt,
+              'tanggal_jam_pemberi_instruksi': tanggalJamPemberi,
+              'pemberi_instruksi': pemberi,
+              'tanggal_jam_penerima_instruksi': tanggalJamPenerima,
+              'penerima_instruksi': penerima,
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Gagal simpan TBAK';
+        return (success: false, message: message);
+      }
+      return (
+        success: true,
+        message: _text(decoded['pesan']).isEmpty
+            ? 'Berhasil simpan data'
+            : _text(decoded['pesan']),
+      );
+    } on TimeoutException {
+      return (success: false, message: 'Could not reach the server');
+    } on Exception {
+      return (success: false, message: 'Could not reach the server');
     }
   }
 

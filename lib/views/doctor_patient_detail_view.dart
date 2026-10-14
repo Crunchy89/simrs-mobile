@@ -223,7 +223,7 @@ class DoctorPatientDetailView extends StatelessWidget {
           title: item.title,
           kind: item.kind,
           patientId: patient.patientId,
-          journal: item.useJournal ? patient.journal : '',
+          journal: item.useJournal ? patient.visitReference : '',
           katarak: item.katarak,
         ),
       ),
