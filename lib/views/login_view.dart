@@ -1,17 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:simrs_mobile/services/app_env.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
+import 'package:simrs_mobile/services/login_lockout.dart';
 import 'package:simrs_mobile/views/dashboard_view.dart';
 
 class LoginView extends StatefulWidget {
-  const LoginView({super.key, this.authApi, this.biometrics, this.onSignedIn});
+  const LoginView({
+    super.key,
+    this.authApi,
+    this.biometrics,
+    this.onSignedIn,
+    this.lockout,
+  });
 
   final AuthApi? authApi;
   final BiometricUnlock? biometrics;
   final ValueChanged<String>? onSignedIn;
+  final LoginLockout? lockout;
 
   @override
   State<LoginView> createState() => _LoginViewState();
@@ -21,15 +31,19 @@ class _LoginViewState extends State<LoginView> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  late final LoginLockout _lockout = widget.lockout ?? LoginLockout();
 
   bool _obscurePassword = true;
   bool _isLoading = false;
   DeviceSignIn _signInMethod = DeviceSignIn.password;
+  Duration? _lockRemaining;
+  Timer? _lockTicker;
 
   @override
   void initState() {
     super.initState();
     _refreshBiometric();
+    _usernameController.addListener(_onUsernameChanged);
   }
 
   Future<void> _refreshBiometric() async {
@@ -45,9 +59,48 @@ class _LoginViewState extends State<LoginView> {
 
   @override
   void dispose() {
+    _lockTicker?.cancel();
+    _usernameController.removeListener(_onUsernameChanged);
     _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  void _onUsernameChanged() {
+    unawaited(_refreshLockout());
+  }
+
+  Future<void> _refreshLockout() async {
+    final email = _usernameController.text.trim();
+    final remaining = email.isEmpty ? null : await _lockout.remainingLock(email);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _lockRemaining = remaining);
+    _lockTicker?.cancel();
+    if (remaining == null) {
+      return;
+    }
+    _lockTicker = Timer.periodic(const Duration(seconds: 1), (_) async {
+      final left = await _lockout.remainingLock(email);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _lockRemaining = left);
+      if (left == null) {
+        _lockTicker?.cancel();
+      }
+    });
+  }
+
+  String _lockMessage(Duration remaining) {
+    final seconds = remaining.inSeconds.clamp(1, 120);
+    final minutes = seconds ~/ 60;
+    final secs = seconds % 60;
+    final wait = minutes > 0
+        ? '$minutes menit ${secs.toString().padLeft(2, '0')} detik'
+        : '$secs detik';
+    return 'Terlalu banyak percobaan gagal. Coba lagi dalam $wait.';
   }
 
   Future<void> _offerBiometric(String token) async {
@@ -136,10 +189,24 @@ class _LoginViewState extends State<LoginView> {
       return;
     }
 
+    final email = _usernameController.text.trim();
+    final lockedFor = await _lockout.remainingLock(email);
+    if (lockedFor != null) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _lockRemaining = lockedFor);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(_lockMessage(lockedFor))));
+      await _refreshLockout();
+      return;
+    }
+
     setState(() => _isLoading = true);
     final api = widget.authApi ?? AuthApi();
     final outcome = await api.login(
-      username: _usernameController.text.trim(),
+      username: email,
       password: _passwordController.text,
     );
     if (!mounted) {
@@ -165,11 +232,51 @@ class _LoginViewState extends State<LoginView> {
       return;
     }
     if (outcome.success && token != null && token.isNotEmpty) {
+      await _lockout.clear(email);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _lockRemaining = null);
       await _offerBiometric(token);
       if (!mounted) {
         return;
       }
       await _enterHome(token, api);
+      return;
+    }
+
+    if (outcome.rateLimited || outcome.retryAfter != null) {
+      final wait = outcome.retryAfter ?? LoginLockout.lockDuration;
+      await _lockout.applyServerLock(email, wait);
+      if (!mounted) {
+        return;
+      }
+      await _refreshLockout();
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(_lockMessage(wait))));
+      return;
+    }
+
+    final wait = await _lockout.registerFailure(email);
+    if (!mounted) {
+      return;
+    }
+    if (wait != null) {
+      await _refreshLockout();
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(_lockMessage(wait))));
+      return;
+    }
+    await _refreshLockout();
+    if (!mounted) {
       return;
     }
     ScaffoldMessenger.of(context)
@@ -287,9 +394,25 @@ class _LoginViewState extends State<LoginView> {
                                 ),
                                 const SizedBox(height: 28),
                               ],
+                              if (_lockRemaining != null) ...[
+                                Text(
+                                  _lockMessage(_lockRemaining!),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: colorScheme.error,
+                                        height: 1.4,
+                                      ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
                               FilledButton.icon(
                                 key: const Key('sign-in-button'),
-                                onPressed: _isLoading
+                                onPressed:
+                                    _isLoading ||
+                                        (_signInMethod ==
+                                                DeviceSignIn.password &&
+                                            _lockRemaining != null)
                                     ? null
                                     : (_signInMethod == DeviceSignIn.password
                                           ? _submit
@@ -304,7 +427,11 @@ class _LoginViewState extends State<LoginView> {
                                       )
                                     : Icon(_deviceSignInIcon(_signInMethod)),
                                 label: Text(
-                                  _isLoading ? 'Signing in' : 'Sign in',
+                                  _isLoading
+                                      ? 'Signing in'
+                                      : (_lockRemaining != null
+                                            ? 'Terkunci sementara'
+                                            : 'Sign in'),
                                 ),
                               ),
                               const SizedBox(height: 8),

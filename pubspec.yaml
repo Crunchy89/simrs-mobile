@@ -85,7 +85,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - .env
+    - .env.development
+    - .env.production
     - assets/branding/app_icon.png
     - assets/branding/pasien_pulang.jpeg
     - assets/login/

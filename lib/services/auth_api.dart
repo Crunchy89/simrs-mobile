@@ -1060,12 +1060,18 @@ class LoginOutcome {
     required this.message,
     this.token,
     this.user,
+    this.retryAfter,
+    this.rateLimited = false,
   });
 
   final bool success;
   final String message;
   final String? token;
   final StaffProfile? user;
+
+  /// Present when the API or client lockout asks the user to wait.
+  final Duration? retryAfter;
+  final bool rateLimited;
 }
 
 class ProfileLoad {
@@ -1158,12 +1164,18 @@ class AuthApi {
       final token = decoded is Map && decoded['token'] is String
           ? decoded['token'] as String
           : null;
+      final retryAfter = _loginRetryAfter(response, decoded);
+      final rateLimited =
+          response.statusCode == 429 ||
+          (decoded is Map && decoded['terkunci'] == true);
 
       return LoginOutcome(
         success: success,
         message: message,
         token: token,
         user: _profileFrom(userJson),
+        retryAfter: retryAfter,
+        rateLimited: rateLimited,
       );
     } on TimeoutException {
       return const LoginOutcome(
@@ -2546,6 +2558,21 @@ class AuthApi {
       // Leaving the profile still ends the session on this device.
     }
   }
+}
+
+Duration? _loginRetryAfter(http.Response response, Object? decoded) {
+  if (decoded is Map) {
+    final seconds = decoded['retry_after'];
+    if (seconds is num && seconds > 0) {
+      return Duration(seconds: seconds.round());
+    }
+  }
+  final header = response.headers['retry-after'];
+  final fromHeader = int.tryParse(header ?? '');
+  if (fromHeader != null && fromHeader > 0) {
+    return Duration(seconds: fromHeader);
+  }
+  return null;
 }
 
 StaffProfile? _profileFrom(Object? json) {
