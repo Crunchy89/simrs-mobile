@@ -26,6 +26,24 @@ class AppPage extends StatelessWidget {
     );
   }
 
+  /// Soft surface card used on login, profile, and form screens.
+  static BoxDecoration cardDecoration(ColorScheme colorScheme) {
+    return BoxDecoration(
+      color: colorScheme.surface,
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(
+        color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF143633).withValues(alpha: 0.05),
+          blurRadius: 24,
+          offset: const Offset(0, 12),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final body = DecoratedBox(

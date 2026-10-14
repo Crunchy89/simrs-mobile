@@ -152,25 +152,9 @@ class _ProfileViewState extends State<ProfileView> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colorScheme.surface,
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant.withValues(
-                            alpha: 0.7,
-                          ),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF143633)
-                                .withValues(alpha: 0.08),
-                            blurRadius: 40,
-                            offset: const Offset(0, 18),
-                          ),
-                        ],
-                      ),
+                      decoration: AppPage.cardDecoration(colorScheme),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(28, 36, 28, 28),
+                        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
                         child: _loading
                             ? const SizedBox(
                                 height: 160,
@@ -276,16 +260,15 @@ class _ProfileSummary extends StatelessWidget {
           ),
         ],
         if (onSignOut != null) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           OutlinedButton.icon(
             key: const Key('profile-sign-out-button'),
             onPressed: onSignOut,
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout_rounded),
             label: const Text('Sign out'),
             style: OutlinedButton.styleFrom(
               foregroundColor: colorScheme.error,
-              side: BorderSide(color: colorScheme.error.withValues(alpha: 0.55)),
-              minimumSize: const Size.fromHeight(48),
+              side: BorderSide(color: colorScheme.error.withValues(alpha: 0.5)),
             ),
           ),
         ],

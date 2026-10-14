@@ -9,6 +9,7 @@ import 'package:simrs_mobile/views/doctor_patients_view.dart';
 import 'package:simrs_mobile/views/doctor_remunerasi_view.dart';
 import 'package:simrs_mobile/views/help_view.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
+import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/confirm_sign_out.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/profile_photo.dart';
@@ -183,31 +184,23 @@ class _DashboardViewState extends State<DashboardView> {
   @override
   Widget build(BuildContext context) {
     final home = _home;
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              colorScheme.primaryContainer.withValues(alpha: 0.45),
-              const Color(0xFFF4F6F5),
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
+      body: AppPage(
+        child: Column(
+          children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                padding: const EdgeInsets.fromLTRB(12, 4, 8, 0),
                 child: Row(
                   children: [
                     const Spacer(),
                     IconButton(
                       key: const Key('help-button'),
                       tooltip: 'Help',
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        visualDensity: VisualDensity.standard,
+                      ),
                       onPressed: () {
                         final home = _home;
                         final name = home == null
@@ -230,6 +223,10 @@ class _DashboardViewState extends State<DashboardView> {
                     ),
                     IconButton(
                       tooltip: 'Profile',
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        visualDensity: VisualDensity.standard,
+                      ),
                       onPressed: _openProfile,
                       icon: ProfilePhoto(
                         radius: 16,
@@ -243,8 +240,12 @@ class _DashboardViewState extends State<DashboardView> {
                     IconButton(
                       key: const Key('sign-out-button'),
                       tooltip: 'Sign out',
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        visualDensity: VisualDensity.standard,
+                      ),
                       onPressed: _signingOut ? null : _confirmAndSignOut,
-                      icon: const Icon(Icons.logout),
+                      icon: const Icon(Icons.logout_rounded),
                     ),
                   ],
                 ),
@@ -305,7 +306,6 @@ class _DashboardViewState extends State<DashboardView> {
               ),
             ],
           ),
-        ),
       ),
     );
   }

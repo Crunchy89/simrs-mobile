@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:simrs_mobile/services/app_env.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
@@ -183,22 +184,9 @@ class _LoginViewState extends State<LoginView> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              colorScheme.primaryContainer.withValues(alpha: 0.45),
-              const Color(0xFFF4F6F5),
-              const Color(0xFFF4F6F5),
-            ],
-            stops: const [0, 0.42, 1],
-          ),
-        ),
-        child: SafeArea(
-          child: Stack(
-            children: [
+      body: AppPage(
+        child: Stack(
+          children: [
               Center(
                 child: SingleChildScrollView(
                   keyboardDismissBehavior:
@@ -210,25 +198,9 @@ class _LoginViewState extends State<LoginView> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colorScheme.surface,
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant.withValues(
-                            alpha: 0.7,
-                          ),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF143633)
-                                .withValues(alpha: 0.08),
-                            blurRadius: 40,
-                            offset: const Offset(0, 18),
-                          ),
-                        ],
-                      ),
+                      decoration: AppPage.cardDecoration(colorScheme),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(28, 36, 28, 28),
+                        padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
                         child: Form(
                           key: _formKey,
                           autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -401,7 +373,6 @@ class _LoginViewState extends State<LoginView> {
               ),
             ],
           ),
-        ),
       ),
     );
   }
