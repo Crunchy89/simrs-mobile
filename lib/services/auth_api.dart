@@ -318,6 +318,9 @@ class DoctorRecord {
     this.url = '',
     this.format = '',
     this.form = '',
+    this.verified = false,
+    this.verifikator = '',
+    this.verifiedAt = '',
     this.tbak,
   });
 
@@ -333,6 +336,9 @@ class DoctorRecord {
       url: _text(json['url']),
       format: _text(json['format']),
       form: _text(json['form']),
+      verified: json['verified'] == true,
+      verifikator: _text(json['verifikator']),
+      verifiedAt: _text(json['verified_at']),
       tbak: tbakRaw is Map<String, dynamic>
           ? DoctorTbak.fromJson(tbakRaw)
           : tbakRaw is Map
@@ -350,6 +356,9 @@ class DoctorRecord {
   final String url;
   final String format;
   final String form;
+  final bool verified;
+  final String verifikator;
+  final String verifiedAt;
   final DoctorTbak? tbak;
 
   bool get isImage => format == 'image';
@@ -647,6 +656,264 @@ class ClipLpkLoad {
 
   final List<ClipLpkOrder> items;
   final String? message;
+}
+
+class TindakanSession {
+  const TindakanSession({
+    this.journalNumber = '',
+    this.referenceNumber = '',
+    this.pasienId = '',
+    this.pasienName = '',
+    this.paymentMethod = '',
+    this.paymentMethodName = '',
+    this.poliklinik = '',
+    this.poliklinikName = '',
+    this.room = '',
+    this.roomName = '',
+    this.classroom = '',
+    this.classroomName = '',
+    this.dokter = '',
+    this.dokterName = '',
+    this.smf = '',
+    this.smfName = '',
+    this.area = '',
+    this.message,
+  });
+
+  factory TindakanSession.fromJson(Map<String, dynamic> json) {
+    return TindakanSession(
+      journalNumber: _text(json['journalnumber']),
+      referenceNumber: _text(json['referencenumber']),
+      pasienId: _text(json['pasienid']),
+      pasienName: _text(json['pasienname']),
+      paymentMethod: _text(json['paymentmethod']),
+      paymentMethodName: _text(json['paymentmethodname']),
+      poliklinik: _text(json['poliklinik']),
+      poliklinikName: _text(json['poliklinikname']),
+      room: _text(json['room']),
+      roomName: _text(json['roomname']),
+      classroom: _text(json['classroom']),
+      classroomName: _text(json['classroomname']),
+      dokter: _text(json['dokter']),
+      dokterName: _text(json['doktername']),
+      smf: _text(json['smf']),
+      smfName: _text(json['smfname']),
+      area: _text(json['area']),
+    );
+  }
+
+  final String journalNumber;
+  final String referenceNumber;
+  final String pasienId;
+  final String pasienName;
+  final String paymentMethod;
+  final String paymentMethodName;
+  final String poliklinik;
+  final String poliklinikName;
+  final String room;
+  final String roomName;
+  final String classroom;
+  final String classroomName;
+  final String dokter;
+  final String dokterName;
+  final String smf;
+  final String smfName;
+  final String area;
+  final String? message;
+}
+
+class TindakanSearchItem {
+  const TindakanSearchItem({
+    this.code = '',
+    this.name = '',
+    this.groupName = '',
+    this.groups = '',
+    this.category = '',
+    this.price = 0,
+    this.share1 = 0,
+    this.share2 = 0,
+  });
+
+  factory TindakanSearchItem.fromJson(Map<String, dynamic> json) {
+    return TindakanSearchItem(
+      code: _text(json['code']),
+      name: _text(json['name']),
+      groupName: _text(json['groupname']),
+      groups: _text(json['groups']),
+      category: _text(json['category']),
+      price: json['price'] is num ? (json['price'] as num).toDouble() : 0,
+      share1: json['share1'] is num ? (json['share1'] as num).toDouble() : 0,
+      share2: json['share2'] is num ? (json['share2'] as num).toDouble() : 0,
+    );
+  }
+
+  final String code;
+  final String name;
+  final String groupName;
+  final String groups;
+  final String category;
+  final double price;
+  final double share1;
+  final double share2;
+}
+
+class TindakanLineItem {
+  const TindakanLineItem({
+    required this.id,
+    this.name = '',
+    this.qty = 0,
+    this.price = 0,
+    this.dokterName = '',
+    this.at = '',
+  });
+
+  factory TindakanLineItem.fromJson(Map<String, dynamic> json) {
+    return TindakanLineItem(
+      id: json['id'] is num ? (json['id'] as num).toInt() : 0,
+      name: _text(json['name']),
+      qty: json['qty'] is num ? (json['qty'] as num).toDouble() : 0,
+      price: json['price'] is num ? (json['price'] as num).toDouble() : 0,
+      dokterName: _text(json['doktername']),
+      at: _text(json['at']),
+    );
+  }
+
+  final int id;
+  final String name;
+  final double qty;
+  final double price;
+  final String dokterName;
+  final String at;
+}
+
+class EresepSession {
+  const EresepSession({
+    this.journalNumber = '',
+    this.referenceNumber = '',
+    this.pasienId = '',
+    this.pasienName = '',
+    this.paymentMethod = '',
+    this.paymentMethodName = '',
+    this.poliklinik = '',
+    this.poliklinikName = '',
+    this.dokter = '',
+    this.dokterName = '',
+    this.locationCode = '',
+    this.locationName = '',
+    this.area = '',
+    this.message,
+  });
+
+  factory EresepSession.fromJson(Map<String, dynamic> json) {
+    return EresepSession(
+      journalNumber: _text(json['journalnumber']),
+      referenceNumber: _text(json['referencenumber']),
+      pasienId: _text(json['pasienid']),
+      pasienName: _text(json['pasienname']),
+      paymentMethod: _text(json['paymentmethod']),
+      paymentMethodName: _text(json['paymentmethodname']),
+      poliklinik: _text(json['poliklinik']),
+      poliklinikName: _text(json['poliklinikname']),
+      dokter: _text(json['dokter']),
+      dokterName: _text(json['doktername']),
+      locationCode: _text(json['locationcode']),
+      locationName: _text(json['locationname']),
+      area: _text(json['area']),
+    );
+  }
+
+  final String journalNumber;
+  final String referenceNumber;
+  final String pasienId;
+  final String pasienName;
+  final String paymentMethod;
+  final String paymentMethodName;
+  final String poliklinik;
+  final String poliklinikName;
+  final String dokter;
+  final String dokterName;
+  final String locationCode;
+  final String locationName;
+  final String area;
+  final String? message;
+}
+
+class ObatSearchItem {
+  const ObatSearchItem({
+    this.code = '',
+    this.name = '',
+    this.salesPrice = 0,
+    this.uom = '',
+    this.balance = 0,
+    this.batchNumber = '',
+    this.expiredDate = '',
+  });
+
+  factory ObatSearchItem.fromJson(Map<String, dynamic> json) {
+    return ObatSearchItem(
+      code: _text(json['code']),
+      name: _text(json['name']),
+      salesPrice: json['salesprice'] is num
+          ? (json['salesprice'] as num).toDouble()
+          : 0,
+      uom: _text(json['uom']),
+      balance: json['balance'] is num ? (json['balance'] as num).toDouble() : 0,
+      batchNumber: _text(json['batchnumber']),
+      expiredDate: _text(json['expireddate']),
+    );
+  }
+
+  final String code;
+  final String name;
+  final double salesPrice;
+  final String uom;
+  final double balance;
+  final String batchNumber;
+  final String expiredDate;
+}
+
+class EresepLineItem {
+  const EresepLineItem({
+    required this.id,
+    this.code = '',
+    this.name = '',
+    this.qty = 0,
+    this.signa = '',
+    this.uom = '',
+    this.caraPakai = '',
+    this.price = 0,
+    this.batchNumber = '',
+    this.expiredDate = '',
+    this.at = '',
+  });
+
+  factory EresepLineItem.fromJson(Map<String, dynamic> json) {
+    return EresepLineItem(
+      id: json['id'] is num ? (json['id'] as num).toInt() : 0,
+      code: _text(json['code']),
+      name: _text(json['name']),
+      qty: json['qty'] is num ? (json['qty'] as num).toDouble() : 0,
+      signa: _text(json['signa']),
+      uom: _text(json['uom']),
+      caraPakai: _text(json['carapakai']),
+      price: json['price'] is num ? (json['price'] as num).toDouble() : 0,
+      batchNumber: _text(json['batchnumber']),
+      expiredDate: _text(json['expireddate']),
+      at: _text(json['at']),
+    );
+  }
+
+  final int id;
+  final String code;
+  final String name;
+  final double qty;
+  final String signa;
+  final String uom;
+  final String caraPakai;
+  final double price;
+  final String batchNumber;
+  final String expiredDate;
+  final String at;
 }
 
 class RemunerasiLine {
@@ -1685,6 +1952,71 @@ class AuthApi {
     }
   }
 
+  Future<({bool success, String message})> verifyCppt(
+    String token, {
+    required int id,
+  }) {
+    return _cpptVerifikasi(
+      token,
+      path: '/api/doctor/cppt/verifikasi',
+      id: id,
+      fallbackError: 'Gagal Verifikasi !',
+      fallbackSuccess: 'Verifikasi Selesai',
+    );
+  }
+
+  Future<({bool success, String message})> unverifyCppt(
+    String token, {
+    required int id,
+  }) {
+    return _cpptVerifikasi(
+      token,
+      path: '/api/doctor/cppt/batal-verifikasi',
+      id: id,
+      fallbackError: 'Gagal batalkan verifikasi',
+      fallbackSuccess: 'Verifikasi dibatalkan',
+    );
+  }
+
+  Future<({bool success, String message})> _cpptVerifikasi(
+    String token, {
+    required String path,
+    required int id,
+    required String fallbackError,
+    required String fallbackSuccess,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl$path'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({'id': id}),
+          )
+          .timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : fallbackError;
+        return (success: false, message: message);
+      }
+      return (
+        success: true,
+        message: _text(decoded['pesan']).isEmpty
+            ? fallbackSuccess
+            : _text(decoded['pesan']),
+      );
+    } on TimeoutException {
+      return (success: false, message: 'Could not reach the server');
+    } on Exception {
+      return (success: false, message: 'Could not reach the server');
+    }
+  }
+
   Future<ClipRadLoad> clipRadiologi(
     String token, {
     required String referenceNumber,
@@ -1826,6 +2158,378 @@ class AuthApi {
       return (success: false, message: 'Could not reach the server');
     } on Exception {
       return (success: false, message: 'Could not reach the server');
+    }
+  }
+
+  Future<TindakanSession> startTindakanSession(
+    String token, {
+    required String area,
+    required String referenceNumber,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/doctor/tindakan/session').replace(
+        queryParameters: {
+          'area': area,
+          'referencenumber': referenceNumber,
+        },
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 25));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Gagal membuka form tindakan';
+        return TindakanSession(message: message);
+      }
+      return TindakanSession.fromJson(Map<String, dynamic>.from(decoded));
+    } on TimeoutException {
+      return const TindakanSession(message: 'Could not reach the server');
+    } on Exception {
+      return const TindakanSession(message: 'Could not reach the server');
+    }
+  }
+
+  Future<List<TindakanSearchItem>> searchTindakan(
+    String token, {
+    required String area,
+    required String query,
+    String classroom = '',
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/doctor/tindakan/search').replace(
+        queryParameters: {
+          'area': area,
+          'q': query,
+          if (classroom.isNotEmpty) 'classroom': classroom,
+        },
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        return const [];
+      }
+      final raw = decoded['items'];
+      return [
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              TindakanSearchItem.fromJson(item)
+            else if (item is Map)
+              TindakanSearchItem.fromJson(Map<String, dynamic>.from(item)),
+      ];
+    } on Exception {
+      return const [];
+    }
+  }
+
+  Future<({bool success, String message})> storeTindakanDetail(
+    String token, {
+    required Map<String, dynamic> body,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/api/doctor/tindakan/detail'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 25));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Gagal simpan tindakan';
+        return (success: false, message: message);
+      }
+      return (
+        success: true,
+        message: _text(decoded['pesan']).isEmpty
+            ? 'Detail Tindakan Berhasil Ditambahkan'
+            : _text(decoded['pesan']),
+      );
+    } on TimeoutException {
+      return (success: false, message: 'Could not reach the server');
+    } on Exception {
+      return (success: false, message: 'Could not reach the server');
+    }
+  }
+
+  Future<List<TindakanLineItem>> listTindakan(
+    String token, {
+    required String area,
+    required String referenceNumber,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/doctor/tindakan').replace(
+        queryParameters: {
+          'area': area,
+          'referencenumber': referenceNumber,
+        },
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        return const [];
+      }
+      final raw = decoded['items'];
+      return [
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              TindakanLineItem.fromJson(item)
+            else if (item is Map)
+              TindakanLineItem.fromJson(Map<String, dynamic>.from(item)),
+      ];
+    } on Exception {
+      return const [];
+    }
+  }
+
+  Future<EresepSession> startEresepSession(
+    String token, {
+    required String area,
+    required String referenceNumber,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/doctor/eresep/session').replace(
+        queryParameters: {
+          'area': area,
+          'referencenumber': referenceNumber,
+        },
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 25));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Gagal membuka e-resep';
+        return EresepSession(message: message);
+      }
+      return EresepSession.fromJson(Map<String, dynamic>.from(decoded));
+    } on TimeoutException {
+      return const EresepSession(message: 'Could not reach the server');
+    } on Exception {
+      return const EresepSession(message: 'Could not reach the server');
+    }
+  }
+
+  Future<List<ObatSearchItem>> searchObat(
+    String token, {
+    required String query,
+    String locationCode = '',
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/doctor/eresep/obat').replace(
+        queryParameters: {
+          'q': query,
+          if (locationCode.isNotEmpty) 'locationcode': locationCode,
+        },
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        return const [];
+      }
+      final raw = decoded['items'];
+      return [
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              ObatSearchItem.fromJson(item)
+            else if (item is Map)
+              ObatSearchItem.fromJson(Map<String, dynamic>.from(item)),
+      ];
+    } on Exception {
+      return const [];
+    }
+  }
+
+  Future<({bool success, String message})> storeEresepDetail(
+    String token, {
+    required Map<String, dynamic> body,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/api/doctor/eresep/detail'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 25));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Gagal simpan obat';
+        return (success: false, message: message);
+      }
+      return (
+        success: true,
+        message: _text(decoded['pesan']).isEmpty
+            ? 'Detail obat telah disimpan'
+            : _text(decoded['pesan']),
+      );
+    } on TimeoutException {
+      return (success: false, message: 'Could not reach the server');
+    } on Exception {
+      return (success: false, message: 'Could not reach the server');
+    }
+  }
+
+  Future<({bool success, String message})> updateEresepDetail(
+    String token, {
+    required Map<String, dynamic> body,
+  }) async {
+    try {
+      final response = await _client
+          .put(
+            Uri.parse('$baseUrl/api/doctor/eresep/detail'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 25));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Gagal ubah obat';
+        return (success: false, message: message);
+      }
+      return (
+        success: true,
+        message: _text(decoded['pesan']).isEmpty
+            ? 'Detail obat telah diubah'
+            : _text(decoded['pesan']),
+      );
+    } on TimeoutException {
+      return (success: false, message: 'Could not reach the server');
+    } on Exception {
+      return (success: false, message: 'Could not reach the server');
+    }
+  }
+
+  Future<({bool success, String message})> deleteEresepDetail(
+    String token, {
+    required int id,
+  }) async {
+    try {
+      final response = await _client
+          .delete(
+            Uri.parse('$baseUrl/api/doctor/eresep/detail/$id'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Gagal hapus obat';
+        return (success: false, message: message);
+      }
+      return (
+        success: true,
+        message: _text(decoded['pesan']).isEmpty
+            ? 'Detail obat telah dihapus'
+            : _text(decoded['pesan']),
+      );
+    } on TimeoutException {
+      return (success: false, message: 'Could not reach the server');
+    } on Exception {
+      return (success: false, message: 'Could not reach the server');
+    }
+  }
+
+  Future<List<EresepLineItem>> listEresep(
+    String token, {
+    String journalNumber = '',
+    String referenceNumber = '',
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/doctor/eresep').replace(
+        queryParameters: {
+          if (journalNumber.isNotEmpty) 'journalnumber': journalNumber,
+          if (referenceNumber.isNotEmpty) 'referencenumber': referenceNumber,
+        },
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        return const [];
+      }
+      final raw = decoded['items'];
+      return [
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              EresepLineItem.fromJson(item)
+            else if (item is Map)
+              EresepLineItem.fromJson(Map<String, dynamic>.from(item)),
+      ];
+    } on Exception {
+      return const [];
     }
   }
 

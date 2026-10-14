@@ -80,6 +80,119 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
     return path.startsWith('/') ? '$base$path' : '$base/$path';
   }
 
+  Future<bool> _confirmAction({
+    required String title,
+    required String message,
+    required String confirmLabel,
+    bool destructive = false,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final colorScheme = theme.colorScheme;
+        return Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Tidak'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        style: destructive
+                            ? FilledButton.styleFrom(
+                                backgroundColor: colorScheme.error,
+                                foregroundColor: colorScheme.onError,
+                              )
+                            : null,
+                        onPressed: () => Navigator.pop(context, true),
+                        child: Text(confirmLabel),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    return result == true;
+  }
+
+  Future<void> _verifyCppt(DoctorRecord item) async {
+    final ok = await _confirmAction(
+      title: 'Verifikasi CPPT',
+      message: 'Apakah anda yakin akan Verifikasi CPPT ini Selesai?',
+      confirmLabel: 'Ya',
+    );
+    if (!ok || !mounted) {
+      return;
+    }
+    final result = await widget.authApi.verifyCppt(widget.token, id: item.id);
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(result.message)));
+    if (result.success) {
+      await _load();
+    }
+  }
+
+  Future<void> _unverifyCppt(DoctorRecord item) async {
+    final ok = await _confirmAction(
+      title: 'Batal Verifikasi',
+      message: 'Apakah anda yakin akan Membatalkan Verifikasi CPPT ini?',
+      confirmLabel: 'Ya',
+      destructive: true,
+    );
+    if (!ok || !mounted) {
+      return;
+    }
+    final result = await widget.authApi.unverifyCppt(widget.token, id: item.id);
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(result.message)));
+    if (result.success) {
+      await _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -220,23 +333,50 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
                                           ],
                                           if (canTbak) ...[
                                             const SizedBox(height: 12),
-                                            Align(
-                                              alignment: Alignment.centerLeft,
-                                              child: FilledButton.tonal(
-                                                onPressed: () async {
-                                                  final saved =
-                                                      await showTbakSheet(
-                                                    context: context,
-                                                    authApi: widget.authApi,
-                                                    token: widget.token,
-                                                    record: item,
-                                                  );
-                                                  if (saved && mounted) {
-                                                    await _load();
-                                                  }
-                                                },
-                                                child: const Text('TBAK'),
-                                              ),
+                                            _CpptVerifikasiBlock(item: item),
+                                            const SizedBox(height: 12),
+                                            Wrap(
+                                              spacing: 8,
+                                              runSpacing: 8,
+                                              children: [
+                                                FilledButton.tonal(
+                                                  onPressed: () async {
+                                                    final saved =
+                                                        await showTbakSheet(
+                                                      context: context,
+                                                      authApi: widget.authApi,
+                                                      token: widget.token,
+                                                      record: item,
+                                                    );
+                                                    if (saved && mounted) {
+                                                      await _load();
+                                                    }
+                                                  },
+                                                  child: const Text('TBAK'),
+                                                ),
+                                                if (!item.verified)
+                                                  FilledButton(
+                                                    onPressed: () =>
+                                                        _verifyCppt(item),
+                                                    child: const Text(
+                                                      'Selesai Verifikasi',
+                                                    ),
+                                                  )
+                                                else
+                                                  FilledButton(
+                                                    style: FilledButton.styleFrom(
+                                                      backgroundColor:
+                                                          colorScheme.error,
+                                                      foregroundColor:
+                                                          colorScheme.onError,
+                                                    ),
+                                                    onPressed: () =>
+                                                        _unverifyCppt(item),
+                                                    child: const Text(
+                                                      'Batal Verifikasi',
+                                                    ),
+                                                  ),
+                                              ],
                                             ),
                                             if (item.tbak != null &&
                                                 !item.tbak!.isEmpty) ...[
@@ -524,6 +664,70 @@ class _PreviewError extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CpptVerifikasiBlock extends StatelessWidget {
+  const _CpptVerifikasiBlock({required this.item});
+
+  final DoctorRecord item;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final verified = item.verified;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: verified
+            ? colorScheme.primaryContainer.withValues(alpha: 0.45)
+            : colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Verifikasi DPJP',
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (!verified)
+            Text(
+              'Belum verifikasi',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            )
+          else ...[
+            Text(
+              item.verifikator.isEmpty
+                  ? 'Diverifikasi'
+                  : 'Diverifikasi oleh: ${item.verifikator}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (item.verifiedAt.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                'Pada tanggal: ${item.verifiedAt}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        ],
       ),
     );
   }

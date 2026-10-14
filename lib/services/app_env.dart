@@ -1,5 +1,28 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+/// Bundled login mark (always available offline).
+const kLoginLogoAsset = 'assets/login/logoAsa.png';
+
+/// Bundled sponsor marks in the same order as the SIMRS web login.
+const kLoginSponsorAssets = <String>[
+  'assets/login/aprialideni.png',
+  'assets/login/logo.jpeg',
+  'assets/login/logoAsa.png',
+  'assets/login/bsrefull.png',
+];
+
+/// Maps SIMRS public paths (or flutter asset paths) onto bundled login images.
+const _bundledLoginAssetByPath = <String, String>{
+  'assets/login/logoAsa.png': 'assets/login/logoAsa.png',
+  'assets/login/aprialideni.png': 'assets/login/aprialideni.png',
+  'assets/login/logo.jpeg': 'assets/login/logo.jpeg',
+  'assets/login/bsrefull.png': 'assets/login/bsrefull.png',
+  'assets/images/gallery/logoAsa.png': 'assets/login/logoAsa.png',
+  'assets/images/aprialideni.png': 'assets/login/aprialideni.png',
+  'assets/images/logo.jpeg': 'assets/login/logo.jpeg',
+  'assets/images/bsrefull.png': 'assets/login/bsrefull.png',
+};
+
 /// API address from `.env`. Empty when the file was not loaded.
 String? envApiBaseUrl() {
   if (!dotenv.isInitialized) {
@@ -12,27 +35,41 @@ String? envApiBaseUrl() {
   return value;
 }
 
-/// Login mark from `.env`. Empty when the file was not loaded.
-String? envLoginLogoUrl() {
+/// Login mark asset path. Falls back to the bundled ASA logo.
+String envLoginLogoAsset() {
   if (!dotenv.isInitialized) {
-    return null;
+    return kLoginLogoAsset;
   }
   final value = dotenv.maybeGet('LOGIN_LOGO_URL')?.trim();
-  return resolveAssetUrl(value);
+  return bundledLoginAsset(value) ?? kLoginLogoAsset;
 }
 
-/// Sponsor marks from `.env`, in the same order as the SIMRS login.
-List<String> envLoginSponsorLogos() {
+/// Sponsor mark asset paths. Falls back to the bundled set.
+List<String> envLoginSponsorAssets() {
   if (!dotenv.isInitialized) {
-    return const [];
+    return kLoginSponsorAssets;
   }
   final value = dotenv.maybeGet('LOGIN_SPONSOR_LOGOS')?.trim();
   if (value == null || value.isEmpty) {
-    return const [];
+    return kLoginSponsorAssets;
   }
-  return [
-    for (final part in value.split(',')) ?resolveAssetUrl(part.trim()),
+  final mapped = <String>[
+    for (final part in value.split(','))
+      ?bundledLoginAsset(part.trim()),
   ];
+  return mapped.isEmpty ? kLoginSponsorAssets : mapped;
+}
+
+/// Resolves a path to a bundled Flutter asset when known.
+String? bundledLoginAsset(String? value) {
+  if (value == null || value.isEmpty) {
+    return null;
+  }
+  if (value.startsWith('http://') || value.startsWith('https://')) {
+    return null;
+  }
+  final normalized = value.startsWith('/') ? value.substring(1) : value;
+  return _bundledLoginAssetByPath[normalized];
 }
 
 /// Joins a SIMRS public path such as assets/images/logo.jpeg onto the API host.

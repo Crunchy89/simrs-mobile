@@ -338,15 +338,19 @@ class _LoginHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final logoAsset = envLoginLogoAsset();
 
-    final logoUrl = envLoginLogoUrl();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        if (logoUrl == null)
-          Container(
-            width: 64,
-            height: 64,
+        Image.asset(
+          logoAsset,
+          width: 112,
+          height: 112,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => Container(
+            width: 96,
+            height: 96,
             decoration: BoxDecoration(
               color: colorScheme.primary,
               shape: BoxShape.circle,
@@ -354,31 +358,10 @@ class _LoginHeader extends StatelessWidget {
             child: Icon(
               Icons.add_rounded,
               color: colorScheme.onPrimary,
-              size: 28,
-            ),
-          )
-        else
-          ClipOval(
-            child: Image.network(
-              logoUrl,
-              width: 64,
-              height: 64,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.add_rounded,
-                  color: colorScheme.onPrimary,
-                  size: 28,
-                ),
-              ),
+              size: 36,
             ),
           ),
+        ),
         const SizedBox(height: 22),
         Text(
           'SIMRS Praya',
@@ -435,7 +418,7 @@ class _SponsorLogos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final logos = envLoginSponsorLogos();
+    final logos = envLoginSponsorAssets();
     if (logos.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -446,7 +429,11 @@ class _SponsorLogos extends StatelessWidget {
         children: [
           for (var index = 0; index < logos.length; index++) ...[
             if (index > 0) const SizedBox(width: 10),
-            _SponsorMark(url: logos[index], index: index, total: logos.length),
+            _SponsorMark(
+              asset: logos[index],
+              index: index,
+              total: logos.length,
+            ),
           ],
         ],
       ),
@@ -456,12 +443,12 @@ class _SponsorLogos extends StatelessWidget {
 
 class _SponsorMark extends StatelessWidget {
   const _SponsorMark({
-    required this.url,
+    required this.asset,
     required this.index,
     required this.total,
   });
 
-  final String url;
+  final String asset;
   final int index;
   final int total;
 
@@ -474,8 +461,8 @@ class _SponsorMark extends StatelessWidget {
       2 => 30.0,
       _ => 40.0,
     };
-    final image = Image.network(
-      url,
+    final image = Image.asset(
+      asset,
       width: wordmark ? null : size,
       height: wordmark ? 35 : size,
       fit: wordmark ? BoxFit.contain : BoxFit.cover,

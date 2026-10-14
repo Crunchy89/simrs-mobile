@@ -62,16 +62,34 @@ class CriticalLab {
   }
 }
 
+/// Shared realtime events from `/ws` (critical_lab, eresep, login, …).
+class RealtimeEvents {
+  RealtimeEvents._();
+
+  static final StreamController<Map<String, dynamic>> _controller =
+      StreamController<Map<String, dynamic>>.broadcast();
+
+  static Stream<Map<String, dynamic>> get stream => _controller.stream;
+
+  static void emit(Map<String, dynamic> event) {
+    if (!_controller.isClosed) {
+      _controller.add(event);
+    }
+  }
+}
+
 class CriticalLabSocket {
   CriticalLabSocket({
     required this.baseUrl,
     required this.token,
     required this.onLab,
+    this.onEvent,
   });
 
   final String baseUrl;
   final String token;
   final void Function(CriticalLab lab) onLab;
+  final void Function(Map<String, dynamic> event)? onEvent;
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
@@ -136,16 +154,18 @@ class CriticalLabSocket {
     } on Object {
       return;
     }
-    if (decoded is! Map || decoded['event'] != 'critical_lab') {
+    if (decoded is! Map) {
       return;
     }
-    onLab(
-      CriticalLab.fromJson(
-        decoded is Map<String, dynamic>
-            ? decoded
-            : Map<String, dynamic>.from(decoded),
-      ),
-    );
+    final event = decoded is Map<String, dynamic>
+        ? decoded
+        : Map<String, dynamic>.from(decoded);
+    RealtimeEvents.emit(event);
+    onEvent?.call(event);
+    if (event['event'] != 'critical_lab') {
+      return;
+    }
+    onLab(CriticalLab.fromJson(event));
   }
 
   void _schedule() {
