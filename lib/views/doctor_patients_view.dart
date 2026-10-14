@@ -171,10 +171,6 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
   }
 
   Future<void> _openSearch() async {
-    final normCtrl = TextEditingController(text: _norm);
-    final nameCtrl = TextEditingController(text: _patientName);
-    var range = _dateRange;
-    var selectedRoom = _ruangan;
     if (_supportsRoomFilter && _rooms.isEmpty) {
       await _loadRooms();
       if (!mounted) {
@@ -182,192 +178,44 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
       }
     }
 
-    final applied = await showModalBottomSheet<bool>(
+    final result = await showModalBottomSheet<_PatientFilterResult>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final bottom = MediaQuery.viewInsetsOf(context).bottom;
-            final roomValue =
-                selectedRoom.isNotEmpty && _rooms.contains(selectedRoom)
-                    ? selectedRoom
-                    : null;
-            return Padding(
-              padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + bottom),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Pencarian Pasien',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _supportsRoomFilter
-                        ? 'Filter RME: No. RM, nama, ruangan, tanggal pulang'
-                        : 'Filter RME: No. RM, nama, tanggal pelayanan',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    key: const Key('doctor-patient-norm'),
-                    controller: normCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'No. Rekam Medis (NORM)',
-                      prefixIcon: Icon(Icons.badge_outlined),
-                    ),
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    textInputAction: TextInputAction.next,
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const Key('doctor-patient-name'),
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Pasien',
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
-                    textInputAction: TextInputAction.done,
-                  ),
-                  if (_supportsRoomFilter) ...[
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String?>(
-                      key: ValueKey('doctor-patient-ruangan-$roomValue'),
-                      initialValue: roomValue,
-                      decoration: const InputDecoration(
-                        labelText: 'Ruangan',
-                        prefixIcon: Icon(Icons.meeting_room_outlined),
-                      ),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('Semua ruangan'),
-                        ),
-                        for (final room in _rooms)
-                          DropdownMenuItem<String?>(
-                            value: room,
-                            child: Text(room),
-                          ),
-                      ],
-                      onChanged: (value) {
-                        setModalState(() => selectedRoom = value ?? '');
-                      },
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: OutlinedButton.icon(
-                      key: const Key('doctor-patient-date'),
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      onPressed: () async {
-                        final now = DateTime.now();
-                        final picked = await showDateRangePicker(
-                          context: context,
-                          firstDate: DateTime(now.year - 5),
-                          lastDate: DateTime(now.year + 1),
-                          initialDateRange: range ?? _todayRange,
-                        );
-                        if (picked != null) {
-                          setModalState(() => range = picked);
-                        }
-                      },
-                      icon: const Icon(Icons.calendar_month_outlined),
-                      label: Text(
-                        range == null
-                            ? switch (widget.area) {
-                                'ranap' => 'Semua tanggal masuk',
-                                'pulang' => 'Semua tanggal pulang',
-                                _ => 'Pilih Tanggal Pelayanan',
-                              }
-                            : '${_fmt(range!.start)} — ${_fmt(range!.end)}',
-                      ),
-                    ),
-                  ),
-                  if (range != null)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () => setModalState(() {
-                          range = _defaultsToToday ? _todayRange : null;
-                        }),
-                        child: Text(
-                          _defaultsToToday
-                              ? 'Kembali ke hari ini'
-                              : 'Hapus tanggal',
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: 52,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            onPressed: () {
-                              _resetFilters();
-                              Navigator.pop(context, true);
-                            },
-                            child: const Text('Reset'),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: SizedBox(
-                          height: 52,
-                          child: FilledButton(
-                            key: const Key('doctor-patient-search-submit'),
-                            style: FilledButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _norm = normCtrl.text.trim();
-                                _patientName = nameCtrl.text.trim();
-                                _ruangan = selectedRoom.trim();
-                                _dateRange = range;
-                              });
-                              Navigator.pop(context, true);
-                            },
-                            child: const Text('Cari'),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
+        return _PatientFilterSheet(
+          area: widget.area,
+          supportsRoomFilter: _supportsRoomFilter,
+          defaultsToToday: _defaultsToToday,
+          todayRange: _todayRange,
+          rooms: _rooms,
+          initialNorm: _norm,
+          initialPatientName: _patientName,
+          initialRuangan: _ruangan,
+          initialDateRange: _dateRange,
+          formatDate: _fmt,
         );
       },
     );
 
-    normCtrl.dispose();
-    nameCtrl.dispose();
-    if (applied == true) {
-      await _load(reset: true);
+    if (!mounted || result == null) {
+      return;
     }
+
+    setState(() {
+      if (result.reset) {
+        _norm = '';
+        _patientName = '';
+        _ruangan = '';
+        _dateRange = _defaultsToToday ? _todayRange : null;
+      } else {
+        _norm = result.norm;
+        _patientName = result.patientName;
+        _ruangan = result.ruangan;
+        _dateRange = result.dateRange;
+      }
+    });
+    await _load(reset: true);
   }
 
   void _openDetail(DoctorPatient patient) {
@@ -677,6 +525,257 @@ class _InfoPill extends StatelessWidget {
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           fontWeight: FontWeight.w600,
         ),
+      ),
+    );
+  }
+}
+
+class _PatientFilterResult {
+  const _PatientFilterResult({
+    required this.norm,
+    required this.patientName,
+    required this.ruangan,
+    required this.dateRange,
+    this.reset = false,
+  });
+
+  final String norm;
+  final String patientName;
+  final String ruangan;
+  final DateTimeRange? dateRange;
+  final bool reset;
+}
+
+class _PatientFilterSheet extends StatefulWidget {
+  const _PatientFilterSheet({
+    required this.area,
+    required this.supportsRoomFilter,
+    required this.defaultsToToday,
+    required this.todayRange,
+    required this.rooms,
+    required this.initialNorm,
+    required this.initialPatientName,
+    required this.initialRuangan,
+    required this.initialDateRange,
+    required this.formatDate,
+  });
+
+  final String area;
+  final bool supportsRoomFilter;
+  final bool defaultsToToday;
+  final DateTimeRange todayRange;
+  final List<String> rooms;
+  final String initialNorm;
+  final String initialPatientName;
+  final String initialRuangan;
+  final DateTimeRange? initialDateRange;
+  final String Function(DateTime value) formatDate;
+
+  @override
+  State<_PatientFilterSheet> createState() => _PatientFilterSheetState();
+}
+
+class _PatientFilterSheetState extends State<_PatientFilterSheet> {
+  late final TextEditingController _normCtrl;
+  late final TextEditingController _nameCtrl;
+  late DateTimeRange? _range;
+  late String _selectedRoom;
+
+  @override
+  void initState() {
+    super.initState();
+    _normCtrl = TextEditingController(text: widget.initialNorm);
+    _nameCtrl = TextEditingController(text: widget.initialPatientName);
+    _range = widget.initialDateRange;
+    _selectedRoom = widget.initialRuangan;
+  }
+
+  @override
+  void dispose() {
+    _normCtrl.dispose();
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    final roomValue =
+        _selectedRoom.isNotEmpty && widget.rooms.contains(_selectedRoom)
+            ? _selectedRoom
+            : null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Pencarian Pasien',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            widget.supportsRoomFilter
+                ? 'Filter RME: No. RM, nama, ruangan, tanggal pulang'
+                : 'Filter RME: No. RM, nama, tanggal pelayanan',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('doctor-patient-norm'),
+            controller: _normCtrl,
+            decoration: const InputDecoration(
+              labelText: 'No. Rekam Medis (NORM)',
+              prefixIcon: Icon(Icons.badge_outlined),
+            ),
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('doctor-patient-name'),
+            controller: _nameCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Nama Pasien',
+              prefixIcon: Icon(Icons.person_outline),
+            ),
+            textInputAction: TextInputAction.done,
+          ),
+          if (widget.supportsRoomFilter) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String?>(
+              key: ValueKey('doctor-patient-ruangan-$roomValue'),
+              initialValue: roomValue,
+              decoration: const InputDecoration(
+                labelText: 'Ruangan',
+                prefixIcon: Icon(Icons.meeting_room_outlined),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Semua ruangan'),
+                ),
+                for (final room in widget.rooms)
+                  DropdownMenuItem<String?>(
+                    value: room,
+                    child: Text(room),
+                  ),
+              ],
+              onChanged: (value) {
+                setState(() => _selectedRoom = value ?? '');
+              },
+            ),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: OutlinedButton.icon(
+              key: const Key('doctor-patient-date'),
+              style: OutlinedButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: () async {
+                final now = DateTime.now();
+                final picked = await showDateRangePicker(
+                  context: context,
+                  firstDate: DateTime(now.year - 5),
+                  lastDate: DateTime(now.year + 1),
+                  initialDateRange: _range ?? widget.todayRange,
+                );
+                if (picked != null) {
+                  setState(() => _range = picked);
+                }
+              },
+              icon: const Icon(Icons.calendar_month_outlined),
+              label: Text(
+                _range == null
+                    ? switch (widget.area) {
+                        'ranap' => 'Semua tanggal masuk',
+                        'pulang' => 'Semua tanggal pulang',
+                        _ => 'Pilih Tanggal Pelayanan',
+                      }
+                    : '${widget.formatDate(_range!.start)} — ${widget.formatDate(_range!.end)}',
+              ),
+            ),
+          ),
+          if (_range != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => setState(() {
+                  _range = widget.defaultsToToday ? widget.todayRange : null;
+                }),
+                child: Text(
+                  widget.defaultsToToday
+                      ? 'Kembali ke hari ini'
+                      : 'Hapus tanggal',
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 52,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(
+                        context,
+                        const _PatientFilterResult(
+                          norm: '',
+                          patientName: '',
+                          ruangan: '',
+                          dateRange: null,
+                          reset: true,
+                        ),
+                      );
+                    },
+                    child: const Text('Reset'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    key: const Key('doctor-patient-search-submit'),
+                    style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(
+                        context,
+                        _PatientFilterResult(
+                          norm: _normCtrl.text.trim(),
+                          patientName: _nameCtrl.text.trim(),
+                          ruangan: _selectedRoom.trim(),
+                          dateRange: _range,
+                        ),
+                      );
+                    },
+                    child: const Text('Cari'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
