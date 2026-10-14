@@ -455,17 +455,18 @@ class _SponsorMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wordmark = total == 4 && index == total - 1;
+    final praya = asset.contains('logo_rsudp');
     final size = switch (index) {
       0 => 40.0,
       1 => 60.0,
-      2 => 30.0,
+      2 => praya ? 44.0 : 30.0,
       _ => 40.0,
     };
     final image = Image.asset(
       asset,
       width: wordmark ? null : size,
       height: wordmark ? 35 : size,
-      fit: wordmark ? BoxFit.contain : BoxFit.cover,
+      fit: BoxFit.contain,
       errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
     );
     if (wordmark) {

@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
-import 'package:simrs_mobile/services/critical_lab_socket.dart';
 import 'package:simrs_mobile/views/bed_view.dart';
-import 'package:simrs_mobile/views/doctor_histori_pelayanan_view.dart';
 import 'package:simrs_mobile/views/doctor_patients_view.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
@@ -36,39 +34,12 @@ class _DashboardViewState extends State<DashboardView> {
   bool _loading = true;
   bool _signingOut = false;
   bool _promptBiometric = false;
-  CriticalLabSocket? _criticalSocket;
-  final List<CriticalLab> _criticalLabs = [];
 
   @override
   void initState() {
     super.initState();
     _load();
     _refreshBiometricPrompt();
-    _watchCriticalLabs();
-  }
-
-  void _watchCriticalLabs() {
-    if (WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
-      return;
-    }
-    final socket = CriticalLabSocket(
-      baseUrl: widget.authApi.baseUrl,
-      token: widget.token,
-      onLab: (lab) {
-        if (!mounted) {
-          return;
-        }
-        setState(() => _criticalLabs.insert(0, lab));
-      },
-    );
-    _criticalSocket = socket;
-    socket.start();
-  }
-
-  @override
-  void dispose() {
-    _criticalSocket?.close();
-    super.dispose();
   }
 
   Future<void> _refreshBiometricPrompt() async {
@@ -240,14 +211,6 @@ class _DashboardViewState extends State<DashboardView> {
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                           children: [
-                            if (_criticalLabs.isNotEmpty) ...[
-                              _CriticalNotice(
-                                labs: _criticalLabs,
-                                token: widget.token,
-                                authApi: widget.authApi,
-                              ),
-                              const SizedBox(height: 16),
-                            ],
                             if (_promptBiometric) ...[
                               _BiometricNotice(onSetUp: _openProfile),
                               const SizedBox(height: 16),
@@ -273,106 +236,6 @@ class _DashboardViewState extends State<DashboardView> {
               ),
             ],
           ),
-      ),
-    );
-  }
-}
-
-class _CriticalNotice extends StatelessWidget {
-  const _CriticalNotice({
-    required this.labs,
-    required this.token,
-    required this.authApi,
-  });
-
-  final List<CriticalLab> labs;
-  final String token;
-  final AuthApi authApi;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final shown = labs.take(5).toList();
-    return Material(
-      color: const Color(0xFFFDECEC),
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.notification_important, color: Color(0xFFB42318)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Hasil lab kritis',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFFB42318),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Ketuk untuk melihat histori pelayanan (hanya data)',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: const Color(0xFFB42318),
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (final lab in shown)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: lab.patientId.isEmpty
-                      ? null
-                      : () {
-                          Navigator.of(context).push(
-                            AppPageRoute<void>(
-                              builder: (_) => DoctorHistoriPelayananView(
-                                token: token,
-                                authApi: authApi,
-                                patientId: lab.patientId,
-                                patientName: lab.patient,
-                              ),
-                            ),
-                          );
-                        },
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          lab.title,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (lab.detail.isNotEmpty)
-                          Text(
-                            lab.detail,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }
@@ -587,6 +450,7 @@ class _MenuGrid extends StatelessWidget {
                     child: _MenuIcon(
                       url: menuIconUrl(assetBase, entry.icon),
                       title: entry.title,
+                      asset: _localMenuAsset(entry),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -630,6 +494,15 @@ int? _menuCount(HomeEntry entry, PatientCounts? counts) {
     default:
       return null;
   }
+}
+
+String? _localMenuAsset(HomeEntry entry) {
+  final id = entry.id.toLowerCase();
+  final title = entry.title.toLowerCase();
+  if (id == 'pulang' || title.contains('pulang')) {
+    return 'assets/branding/pasien_pulang.jpeg';
+  }
+  return null;
 }
 
 void openHomeEntry(
@@ -774,10 +647,15 @@ class _MenuPage extends StatelessWidget {
 }
 
 class _MenuIcon extends StatelessWidget {
-  const _MenuIcon({required this.url, required this.title});
+  const _MenuIcon({
+    required this.url,
+    required this.title,
+    this.asset,
+  });
 
   final String url;
   final String title;
+  final String? asset;
 
   @override
   Widget build(BuildContext context) {
@@ -788,16 +666,24 @@ class _MenuIcon extends StatelessWidget {
         child: Icon(_iconFor(title), color: colorScheme.primary, size: 32),
       ),
     );
+    final local = asset?.trim() ?? '';
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
-      child: url.isEmpty
-          ? fallback
-          : Image.network(
-              url,
+      child: local.isNotEmpty
+          ? Image.asset(
+              local,
               width: double.infinity,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) => fallback,
-            ),
+            )
+          : url.isEmpty
+              ? fallback
+              : Image.network(
+                  url,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => fallback,
+                ),
     );
   }
 }

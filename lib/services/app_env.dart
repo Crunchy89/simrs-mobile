@@ -7,7 +7,7 @@ const kLoginLogoAsset = 'assets/login/logo_rsudp.png';
 const kLoginSponsorAssets = <String>[
   'assets/login/aprialideni.png',
   'assets/login/logo.jpeg',
-  'assets/login/logoAsa.png',
+  'assets/login/logo_rsudp.png',
   'assets/login/bsrefull.png',
 ];
 
@@ -21,7 +21,7 @@ const _bundledLoginAssetByPath = <String, String>{
   'assets/login/bsrefull.png': 'assets/login/bsrefull.png',
   'assets/images/gallery/logo_rsudp.png': 'assets/login/logo_rsudp.png',
   'assets/images/gallery/depok.png': 'assets/login/depok.png',
-  'assets/images/gallery/logoAsa.png': 'assets/login/logoAsa.png',
+  'assets/images/gallery/logoAsa.png': 'assets/login/logo_rsudp.png',
   'assets/images/aprialideni.png': 'assets/login/aprialideni.png',
   'assets/images/logo.jpeg': 'assets/login/logo.jpeg',
   'assets/images/bsrefull.png': 'assets/login/bsrefull.png',

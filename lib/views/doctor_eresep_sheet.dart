@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
-import 'package:simrs_mobile/services/critical_lab_socket.dart';
 import 'package:simrs_mobile/widgets/ios_pull_sheet.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
@@ -58,7 +57,6 @@ class _EresepSheetState extends State<_EresepSheet> {
   bool _saving = false;
   String? _toastMessage;
   _EresepToastKind _toastKind = _EresepToastKind.info;
-  StreamSubscription<Map<String, dynamic>>? _wsSub;
 
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _speechReady = false;
@@ -72,12 +70,10 @@ class _EresepSheetState extends State<_EresepSheet> {
     super.initState();
     _boot();
     _initSpeech();
-    _wsSub = RealtimeEvents.stream.listen(_onRealtime);
   }
 
   @override
   void dispose() {
-    _wsSub?.cancel();
     _debounce?.cancel();
     _toastTimer?.cancel();
     _speech.stop();
@@ -171,24 +167,6 @@ class _EresepSheetState extends State<_EresepSheet> {
         }
       },
     );
-  }
-
-  void _onRealtime(Map<String, dynamic> event) {
-    if (event['event'] != 'eresep') {
-      return;
-    }
-    final session = _session;
-    if (session == null) {
-      return;
-    }
-    final journal = '${event['journalnumber'] ?? ''}';
-    final reference = '${event['referencenumber'] ?? ''}';
-    final matches = journal == session.journalNumber ||
-        (reference.isNotEmpty && reference == session.referenceNumber);
-    if (!matches || _saving) {
-      return;
-    }
-    _reloadLines();
   }
 
   void _showToast(
