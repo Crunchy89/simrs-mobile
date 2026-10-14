@@ -12,21 +12,5 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    let channel = FlutterMethodChannel(
-      name: "simrs/settings",
-      binaryMessenger: engineBridge.applicationRegistrar.messenger()
-    )
-    channel.setMethodCallHandler { call, result in
-      if call.method == "openFingerprintSettings" {
-        if let url = URL(string: UIApplication.openSettingsURLString) {
-          UIApplication.shared.open(url)
-          result(true)
-        } else {
-          result(false)
-        }
-      } else {
-        result(FlutterMethodNotImplemented)
-      }
-    }
   }
 }
