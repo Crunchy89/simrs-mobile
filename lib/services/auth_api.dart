@@ -317,6 +317,7 @@ class DoctorRecord {
     this.meta = '',
     this.url = '',
     this.format = '',
+    this.form = '',
     this.tbak,
   });
 
@@ -331,6 +332,7 @@ class DoctorRecord {
       meta: _text(json['meta']),
       url: _text(json['url']),
       format: _text(json['format']),
+      form: _text(json['form']),
       tbak: tbakRaw is Map<String, dynamic>
           ? DoctorTbak.fromJson(tbakRaw)
           : tbakRaw is Map
@@ -347,10 +349,12 @@ class DoctorRecord {
   final String meta;
   final String url;
   final String format;
+  final String form;
   final DoctorTbak? tbak;
 
   bool get isImage => format == 'image';
   bool get isPdf => format == 'pdf';
+  bool get isSbar => form.toUpperCase() == 'SBAR';
 }
 
 class DoctorRecordLoad {
@@ -527,6 +531,121 @@ class HasilLpkLoad {
 
   final List<HasilLpkRow> items;
   final String order;
+  final String? message;
+}
+
+class ClipRadItem {
+  const ClipRadItem({
+    required this.id,
+    this.at = '',
+    this.room = '',
+    this.doctor = '',
+    this.name = '',
+    this.expertise = '',
+  });
+
+  factory ClipRadItem.fromJson(Map<String, dynamic> json) {
+    return ClipRadItem(
+      id: json['id'] is num ? (json['id'] as num).toInt() : 0,
+      at: _text(json['at']),
+      room: _text(json['room']),
+      doctor: _text(json['dokter']),
+      name: _text(json['name']),
+      expertise: _text(json['expertise']),
+    );
+  }
+
+  final int id;
+  final String at;
+  final String room;
+  final String doctor;
+  final String name;
+  final String expertise;
+
+  /// Website appends strip_tags(expertise) when checked.
+  String get clipText => expertise.trim();
+}
+
+class ClipRadLoad {
+  const ClipRadLoad({this.items = const [], this.message});
+
+  final List<ClipRadItem> items;
+  final String? message;
+}
+
+class ClipLpkResult {
+  const ClipLpkResult({
+    required this.id,
+    this.name = '',
+    this.flag = '',
+    this.unit = '',
+    this.normal = '',
+    this.hasil = '',
+    this.clip = '',
+  });
+
+  factory ClipLpkResult.fromJson(Map<String, dynamic> json) {
+    return ClipLpkResult(
+      id: json['id'] is num ? (json['id'] as num).toInt() : 0,
+      name: _text(json['name']),
+      flag: _text(json['flag']),
+      unit: _text(json['unit']),
+      normal: _text(json['normal']),
+      hasil: _text(json['hasil']),
+      clip: _text(json['clip']),
+    );
+  }
+
+  final int id;
+  final String name;
+  final String flag;
+  final String unit;
+  final String normal;
+  final String hasil;
+  final String clip;
+
+  String get clipText =>
+      clip.trim().isNotEmpty ? clip.trim() : '$flag=$hasil $unit'.trim();
+}
+
+class ClipLpkOrder {
+  const ClipLpkOrder({
+    this.journal = '',
+    this.at = '',
+    this.room = '',
+    this.doctor = '',
+    this.results = const [],
+  });
+
+  factory ClipLpkOrder.fromJson(Map<String, dynamic> json) {
+    final raw = json['results'];
+    return ClipLpkOrder(
+      journal: _text(json['journalnumber']),
+      at: _text(json['at']),
+      room: _text(json['room']),
+      doctor: _text(json['dokter']),
+      results: [
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              ClipLpkResult.fromJson(item)
+            else if (item is Map)
+              ClipLpkResult.fromJson(Map<String, dynamic>.from(item)),
+      ],
+    );
+  }
+
+  final String journal;
+  final String at;
+  final String room;
+  final String doctor;
+  final List<ClipLpkResult> results;
+}
+
+class ClipLpkLoad {
+  const ClipLpkLoad({this.items = const [], this.message});
+
+  final List<ClipLpkOrder> items;
   final String? message;
 }
 
@@ -1557,6 +1676,150 @@ class AuthApi {
         success: true,
         message: _text(decoded['pesan']).isEmpty
             ? 'Berhasil simpan data'
+            : _text(decoded['pesan']),
+      );
+    } on TimeoutException {
+      return (success: false, message: 'Could not reach the server');
+    } on Exception {
+      return (success: false, message: 'Could not reach the server');
+    }
+  }
+
+  Future<ClipRadLoad> clipRadiologi(
+    String token, {
+    required String referenceNumber,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/doctor/clip/radiologi').replace(
+        queryParameters: {'referencenumber': referenceNumber},
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 25));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Data radiologi gagal dimuat';
+        return ClipRadLoad(message: message);
+      }
+      final raw = decoded['items'];
+      final items = <ClipRadItem>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              ClipRadItem.fromJson(item)
+            else if (item is Map)
+              ClipRadItem.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return ClipRadLoad(items: items);
+    } on TimeoutException {
+      return const ClipRadLoad(message: 'Could not reach the server');
+    } on Exception {
+      return const ClipRadLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<ClipLpkLoad> clipLabPk(
+    String token, {
+    required String referenceNumber,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/doctor/clip/lab-pk').replace(
+        queryParameters: {'referencenumber': referenceNumber},
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 25));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Data Lab PK gagal dimuat';
+        return ClipLpkLoad(message: message);
+      }
+      final raw = decoded['items'];
+      final items = <ClipLpkOrder>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              ClipLpkOrder.fromJson(item)
+            else if (item is Map)
+              ClipLpkOrder.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return ClipLpkLoad(items: items);
+    } on TimeoutException {
+      return const ClipLpkLoad(message: 'Could not reach the server');
+    } on Exception {
+      return const ClipLpkLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<({bool success, String message})> storeSbar(
+    String token, {
+    required String groups,
+    required String referenceNumber,
+    required String pasienId,
+    required String pasienName,
+    required String paymentMethodName,
+    required String poliklinikName,
+    required String admissionDateTime,
+    required String situation,
+    required String background,
+    required String asesmen,
+    required String recommendation,
+    required String instruksiPpa,
+    String kelompokCppt = 'DOKTER',
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/api/doctor/cppt/sbar'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'groups': groups,
+              'referencenumber': referenceNumber,
+              'pasienid': pasienId,
+              'pasienname': pasienName,
+              'paymentmethodname': paymentMethodName,
+              'poliklinikname': poliklinikName,
+              'admissionDateTime': admissionDateTime,
+              'situation': situation,
+              'background': background,
+              'asesmen': asesmen,
+              'recommendation': recommendation,
+              'instruksiPPA': instruksiPpa,
+              'kelompokCPPT': kelompokCppt,
+            }),
+          )
+          .timeout(const Duration(seconds: 25));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Gagal simpan SBAR';
+        return (success: false, message: message);
+      }
+      return (
+        success: true,
+        message: _text(decoded['pesan']).isEmpty
+            ? 'Simpan Data SBAR Berhasil'
             : _text(decoded['pesan']),
       );
     } on TimeoutException {

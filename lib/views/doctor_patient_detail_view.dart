@@ -3,6 +3,7 @@ import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/views/doctor_histori_pelayanan_view.dart';
 import 'package:simrs_mobile/views/doctor_patient_records_view.dart';
+import 'package:simrs_mobile/views/doctor_sbar_sheet.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 
@@ -201,7 +202,16 @@ class DoctorPatientDetailView extends StatelessWidget {
       );
   }
 
-  void _open(BuildContext context, _MenuItem item) {
+  Future<void> _open(BuildContext context, _MenuItem item) async {
+    if (item.kind == 'sbar') {
+      await showSbarSheet(
+        context: context,
+        authApi: authApi,
+        token: token,
+        patient: patient,
+      );
+      return;
+    }
     if (item.kind == 'visits') {
       Navigator.of(context).push(
         AppPageRoute<void>(
@@ -301,6 +311,13 @@ List<_MenuSection> _menusFor(String area) {
   };
 
   return [
+    _MenuSection('Input RME', [
+      const _MenuItem(
+        title: 'Input SBAR',
+        kind: 'sbar',
+        icon: Icons.assignment_outlined,
+      ),
+    ]),
     _MenuSection('Histori Pasien', [
       _MenuItem(
         title: 'Histori CPPT Terintegrasi',

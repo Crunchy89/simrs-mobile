@@ -43,6 +43,10 @@
 	<string>SIMRS uses Face ID to sign you in.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>SIMRS uses the camera to update your profile photo.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>SIMRS uses the microphone for voice input on SBAR forms.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>SIMRS uses speech recognition for voice input on SBAR forms.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>SIMRS uses your photos to update your profile photo.</string>
 	<key>NSLocalNetworkUsageDescription</key>
