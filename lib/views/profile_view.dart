@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
+import 'package:simrs_mobile/widgets/confirm_sign_out.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/profile_photo.dart';
 
@@ -11,11 +12,13 @@ class ProfileView extends StatefulWidget {
     required this.token,
     required this.authApi,
     this.biometrics,
+    this.onSignOut,
   });
 
   final String token;
   final AuthApi authApi;
   final BiometricUnlock? biometrics;
+  final Future<void> Function()? onSignOut;
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -116,6 +119,18 @@ class _ProfileViewState extends State<ProfileView> {
     });
   }
 
+  Future<void> _confirmAndSignOut() async {
+    final onSignOut = widget.onSignOut;
+    if (onSignOut == null) {
+      return;
+    }
+    final confirmed = await confirmSignOut(context);
+    if (!confirmed || !mounted) {
+      return;
+    }
+    await onSignOut();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -174,6 +189,9 @@ class _ProfileViewState extends State<ProfileView> {
                                 biometricEnabled: _biometricEnabled,
                                 biometricBusy: _updatingBiometric,
                                 onBiometricChanged: _setBiometric,
+                                onSignOut: widget.onSignOut == null
+                                    ? null
+                                    : _confirmAndSignOut,
                               ),
                       ),
                     ),
@@ -196,6 +214,7 @@ class _ProfileSummary extends StatelessWidget {
     required this.biometricEnabled,
     required this.biometricBusy,
     required this.onBiometricChanged,
+    this.onSignOut,
   });
 
   final StaffProfile profile;
@@ -204,6 +223,7 @@ class _ProfileSummary extends StatelessWidget {
   final bool biometricEnabled;
   final bool biometricBusy;
   final ValueChanged<bool> onBiometricChanged;
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -253,6 +273,20 @@ class _ProfileSummary extends StatelessWidget {
             ),
             value: biometricEnabled,
             onChanged: biometricBusy ? null : onBiometricChanged,
+          ),
+        ],
+        if (onSignOut != null) ...[
+          const SizedBox(height: 20),
+          OutlinedButton.icon(
+            key: const Key('profile-sign-out-button'),
+            onPressed: onSignOut,
+            icon: const Icon(Icons.logout),
+            label: const Text('Sign out'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colorScheme.error,
+              side: BorderSide(color: colorScheme.error.withValues(alpha: 0.55)),
+              minimumSize: const Size.fromHeight(48),
+            ),
           ),
         ],
       ],

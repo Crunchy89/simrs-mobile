@@ -9,6 +9,7 @@ import 'package:simrs_mobile/views/doctor_patients_view.dart';
 import 'package:simrs_mobile/views/doctor_remunerasi_view.dart';
 import 'package:simrs_mobile/views/help_view.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
+import 'package:simrs_mobile/widgets/confirm_sign_out.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 import 'package:simrs_mobile/widgets/profile_photo.dart';
 
@@ -82,6 +83,17 @@ class _DashboardViewState extends State<DashboardView> {
     }
   }
 
+  Future<void> _confirmAndSignOut() async {
+    if (_signingOut) {
+      return;
+    }
+    final confirmed = await confirmSignOut(context);
+    if (!confirmed || !mounted) {
+      return;
+    }
+    await _signOut();
+  }
+
   Future<void> _openProfile() async {
     await Navigator.of(context).push(
       AppPageRoute<void>(
@@ -89,6 +101,7 @@ class _DashboardViewState extends State<DashboardView> {
           token: widget.token,
           authApi: widget.authApi,
           biometrics: widget.biometrics,
+          onSignOut: _signOut,
         ),
       ),
     );
@@ -230,7 +243,7 @@ class _DashboardViewState extends State<DashboardView> {
                     IconButton(
                       key: const Key('sign-out-button'),
                       tooltip: 'Sign out',
-                      onPressed: _signingOut ? null : _signOut,
+                      onPressed: _signingOut ? null : _confirmAndSignOut,
                       icon: const Icon(Icons.logout),
                     ),
                   ],

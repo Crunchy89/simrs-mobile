@@ -201,6 +201,9 @@ void main() {
 
     await tester.tap(find.byKey(const Key('sign-out-button')));
     await tester.pumpAndSettle();
+    expect(find.text('Sign out?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('sign-out-confirm')));
+    await tester.pumpAndSettle();
 
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Selamat datang'), findsNothing);
