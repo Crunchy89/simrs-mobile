@@ -112,6 +112,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
 
     return MaterialApp(
+      // Rebuild the navigator when auth changes so a pushed Profile (or
+      // other) route cannot sit on top of Login after sign-out.
+      key: ValueKey<String>(_token == null ? 'logged-out' : 'logged-in'),
       title: 'SIMRS Praya',
       theme: ThemeData(
         colorScheme: colorScheme,

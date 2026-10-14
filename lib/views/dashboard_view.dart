@@ -7,7 +7,6 @@ import 'package:simrs_mobile/views/bed_view.dart';
 import 'package:simrs_mobile/views/doctor_histori_pelayanan_view.dart';
 import 'package:simrs_mobile/views/doctor_patients_view.dart';
 import 'package:simrs_mobile/views/doctor_remunerasi_view.dart';
-import 'package:simrs_mobile/views/help_view.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/confirm_sign_out.dart';
@@ -96,8 +95,8 @@ class _DashboardViewState extends State<DashboardView> {
   }
 
   Future<void> _openProfile() async {
-    await Navigator.of(context).push(
-      AppPageRoute<void>(
+    final signedOut = await Navigator.of(context).push<bool>(
+      AppPageRoute<bool>(
         builder: (context) => ProfileView(
           token: widget.token,
           authApi: widget.authApi,
@@ -106,6 +105,9 @@ class _DashboardViewState extends State<DashboardView> {
         ),
       ),
     );
+    if (!mounted || signedOut == true || _signingOut) {
+      return;
+    }
     await _refreshBiometricPrompt();
     final result = await widget.authApi.home(widget.token);
     if (mounted && result.home != null) {
@@ -155,21 +157,27 @@ class _DashboardViewState extends State<DashboardView> {
     if (_signingOut) {
       return;
     }
-    setState(() => _signingOut = true);
-    await widget.authApi.logout(widget.token);
+    if (mounted) {
+      setState(() => _signingOut = true);
+    } else {
+      _signingOut = true;
+    }
+    final token = widget.token;
+    final onSignedOut = widget.onSignedOut;
     final biometrics = widget.biometrics;
+    await widget.authApi.logout(token);
     if (biometrics != null && !await biometrics.isEnabled()) {
       await biometrics.clear();
     }
-    if (!mounted) {
-      return;
-    }
-    final onSignedOut = widget.onSignedOut;
+    // Always clear the session even if this State was disposed mid-await
+    // (e.g. sign-out started from a pushed Profile route).
     if (onSignedOut != null) {
       onSignedOut();
       return;
     }
-    Navigator.of(context).pop();
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   void _openEntry(HomeEntry entry) {
@@ -194,33 +202,6 @@ class _DashboardViewState extends State<DashboardView> {
                 child: Row(
                   children: [
                     const Spacer(),
-                    IconButton(
-                      key: const Key('help-button'),
-                      tooltip: 'Help',
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(44, 44),
-                        visualDensity: VisualDensity.standard,
-                      ),
-                      onPressed: () {
-                        final home = _home;
-                        final name = home == null
-                            ? ''
-                            : '${home.firstname} ${home.lastname}'.trim();
-                        Navigator.of(context).push(
-                          AppPageRoute<void>(
-                            builder: (context) => HelpView(
-                              authApi: widget.authApi,
-                              token: widget.token,
-                              senderName: name.isEmpty
-                                  ? (home?.fullName ?? '')
-                                  : name,
-                              senderEmail: home?.email ?? '',
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.help_outline_rounded),
-                    ),
                     IconButton(
                       tooltip: 'Profile',
                       style: IconButton.styleFrom(

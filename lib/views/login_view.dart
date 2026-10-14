@@ -5,8 +5,6 @@ import 'package:simrs_mobile/services/app_env.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/views/dashboard_view.dart';
-import 'package:simrs_mobile/views/forgot_password_view.dart';
-import 'package:simrs_mobile/views/help_view.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key, this.authApi, this.biometrics, this.onSignedIn});
@@ -185,9 +183,7 @@ class _LoginViewState extends State<LoginView> {
 
     return Scaffold(
       body: AppPage(
-        child: Stack(
-          children: [
-              Center(
+        child: Center(
                 child: SingleChildScrollView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
@@ -311,28 +307,6 @@ class _LoginViewState extends State<LoginView> {
                                   _isLoading ? 'Signing in' : 'Sign in',
                                 ),
                               ),
-                              if (_signInMethod == DeviceSignIn.password)
-                                Align(
-                                  alignment: Alignment.center,
-                                  child: TextButton(
-                                    key: const Key('forgot-password-button'),
-                                    onPressed: _isLoading
-                                        ? null
-                                        : () {
-                                            final api =
-                                                widget.authApi ?? AuthApi();
-                                            Navigator.of(context).push(
-                                              AppPageRoute<void>(
-                                                builder: (context) =>
-                                                    ForgotPasswordView(
-                                                      authApi: api,
-                                                    ),
-                                              ),
-                                            );
-                                          },
-                                    child: const Text('Forgot password?'),
-                                  ),
-                                ),
                               const SizedBox(height: 8),
                               Text(
                                 'For authorized hospital staff. Ask your administrator if you need an account.',
@@ -351,28 +325,7 @@ class _LoginViewState extends State<LoginView> {
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                top: 4,
-                right: 4,
-                child: IconButton(
-                  key: const Key('help-button'),
-                  tooltip: 'Help',
-                  onPressed: _isLoading
-                      ? null
-                      : () {
-                          final api = widget.authApi ?? AuthApi();
-                          Navigator.of(context).push(
-                            AppPageRoute<void>(
-                              builder: (context) => HelpView(authApi: api),
-                            ),
-                          );
-                        },
-                  icon: const Icon(Icons.help_outline_rounded),
-                ),
-              ),
-            ],
-          ),
+        ),
       ),
     );
   }

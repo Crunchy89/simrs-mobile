@@ -129,6 +129,9 @@ class _ProfileViewState extends State<ProfileView> {
       return;
     }
     await onSignOut();
+    if (mounted) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   @override
