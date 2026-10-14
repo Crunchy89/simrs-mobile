@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/services/critical_lab_socket.dart';
 import 'package:simrs_mobile/widgets/ios_pull_sheet.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 Future<void> showEresepSheet({
   required BuildContext context,
@@ -58,12 +59,18 @@ class _EresepSheetState extends State<_EresepSheet> {
   bool _feedbackError = false;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
 
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  bool _speechReady = false;
+  String? _listeningField;
+  String _baseBeforeListen = '';
+
   bool get _editing => _editingId != null;
 
   @override
   void initState() {
     super.initState();
     _boot();
+    _initSpeech();
     _wsSub = RealtimeEvents.stream.listen(_onRealtime);
   }
 
@@ -71,11 +78,97 @@ class _EresepSheetState extends State<_EresepSheet> {
   void dispose() {
     _wsSub?.cancel();
     _debounce?.cancel();
+    _speech.stop();
     _search.dispose();
     _qty.dispose();
     _signa.dispose();
     _cara.dispose();
     super.dispose();
+  }
+
+  Future<void> _initSpeech() async {
+    final ok = await _speech.initialize(
+      onError: (_) {
+        if (!mounted) {
+          return;
+        }
+        setState(() => _listeningField = null);
+      },
+      onStatus: (status) {
+        if (!mounted) {
+          return;
+        }
+        if (status == 'done' || status == 'notListening') {
+          setState(() => _listeningField = null);
+        }
+      },
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() => _speechReady = ok);
+  }
+
+  Future<void> _finishListening() async {
+    if (_speech.isListening) {
+      await _speech.stop();
+    }
+    if (mounted && _listeningField != null) {
+      setState(() => _listeningField = null);
+    }
+  }
+
+  Future<void> _toggleVoiceCara() async {
+    const field = 'cara';
+    if (_listeningField == field) {
+      await _finishListening();
+      return;
+    }
+    if (!_speechReady) {
+      await _initSpeech();
+      if (!_speechReady) {
+        if (!mounted) {
+          return;
+        }
+        _showFeedback(
+          'Mikrofon / speech recognition tidak tersedia di perangkat ini',
+          error: true,
+        );
+        return;
+      }
+    }
+    if (_speech.isListening) {
+      await _speech.stop();
+    }
+    _baseBeforeListen = _cara.text;
+    setState(() => _listeningField = field);
+    await _speech.listen(
+      listenOptions: stt.SpeechListenOptions(
+        localeId: 'id_ID',
+        partialResults: true,
+        listenMode: stt.ListenMode.dictation,
+        cancelOnError: true,
+        listenFor: const Duration(minutes: 1),
+        pauseFor: const Duration(seconds: 2),
+      ),
+      onResult: (result) {
+        if (!mounted || _listeningField != field) {
+          return;
+        }
+        final spoken = result.recognizedWords.trim();
+        final next = _baseBeforeListen.trimRight().isEmpty
+            ? spoken
+            : '${_baseBeforeListen.trimRight()} $spoken';
+        _cara.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+        if (result.finalResult) {
+          _baseBeforeListen = next;
+          _finishListening();
+        }
+      },
+    );
   }
 
   void _onRealtime(Map<String, dynamic> event) {
@@ -494,7 +587,24 @@ class _EresepSheetState extends State<_EresepSheet> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _cara,
-                  decoration: const InputDecoration(labelText: 'Cara pakai'),
+                  decoration: InputDecoration(
+                    labelText: 'Cara pakai',
+                    hintText:
+                        _listeningField == 'cara' ? 'Mendengarkan…' : null,
+                    suffixIcon: IconButton(
+                      tooltip:
+                          _listeningField == 'cara' ? 'Stop' : 'Input suara',
+                      onPressed: _toggleVoiceCara,
+                      icon: Icon(
+                        _listeningField == 'cara'
+                            ? Icons.mic
+                            : Icons.mic_none_outlined,
+                        color: _listeningField == 'cara'
+                            ? Theme.of(context).colorScheme.error
+                            : Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 FilledButton(

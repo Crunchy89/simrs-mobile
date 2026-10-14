@@ -153,12 +153,18 @@ class _SbarFormState extends State<_SbarForm> {
     };
   }
 
+  Future<void> _finishListening() async {
+    if (_speech.isListening) {
+      await _speech.stop();
+    }
+    if (mounted && _listeningField != null) {
+      setState(() => _listeningField = null);
+    }
+  }
+
   Future<void> _toggleVoice(String field) async {
     if (_listeningField == field) {
-      await _speech.stop();
-      if (mounted) {
-        setState(() => _listeningField = null);
-      }
+      await _finishListening();
       return;
     }
     if (!_speechReady) {
@@ -191,6 +197,8 @@ class _SbarFormState extends State<_SbarForm> {
         partialResults: true,
         listenMode: stt.ListenMode.dictation,
         cancelOnError: true,
+        listenFor: const Duration(minutes: 1),
+        pauseFor: const Duration(seconds: 2),
       ),
       onResult: (result) {
         if (!mounted || _listeningField != field) {
@@ -206,6 +214,8 @@ class _SbarFormState extends State<_SbarForm> {
         );
         if (result.finalResult) {
           _baseBeforeListen = next;
+          // Stop so mic is ready for the next tap without a manual deactivate.
+          _finishListening();
         }
       },
     );
