@@ -29,7 +29,7 @@ class DoctorPatientsView extends StatefulWidget {
 class _DoctorPatientsViewState extends State<DoctorPatientsView> {
   final _scroll = ScrollController();
   final List<DoctorPatient> _items = [];
-  List<NamedCount> _jalurDaftar = const [];
+  List<NamedCount> _jalurMasuk = const [];
   List<NamedCount> _caraBayar = const [];
   String? _error;
   bool _loading = true;
@@ -136,7 +136,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
         _total = 0;
         _hasMore = true;
         _items.clear();
-        _jalurDaftar = const [];
+        _jalurMasuk = const [];
         _caraBayar = const [];
       });
     } else {
@@ -172,8 +172,8 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
       _page = result.page;
       _total = result.total;
       _hasMore = result.hasMore;
-      if (reset || _jalurDaftar.isEmpty) {
-        _jalurDaftar = result.jalurDaftar;
+      if (reset || _jalurMasuk.isEmpty) {
+        _jalurMasuk = result.jalurMasuk;
         _caraBayar = result.caraBayar;
       }
       _items.addAll(result.items);
@@ -294,7 +294,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                               ? '$scope · filter aktif'
                               : scope;
                         }(),
-                        jalurDaftar: _jalurDaftar,
+                        jalurMasuk: _jalurMasuk,
                         caraBayar: _caraBayar,
                       ),
                       if (_hasExtraFilter) ...[

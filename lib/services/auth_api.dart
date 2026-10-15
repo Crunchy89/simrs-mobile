@@ -290,7 +290,7 @@ class DoctorPatientLoad {
     this.page = 1,
     this.limit = 20,
     this.total = 0,
-    this.jalurDaftar = const [],
+    this.jalurMasuk = const [],
     this.caraBayar = const [],
     this.message,
   });
@@ -299,9 +299,14 @@ class DoctorPatientLoad {
   final int page;
   final int limit;
   final int total;
-  final List<NamedCount> jalurDaftar;
+
+  /// Jalur masuk: Datang ke RSUD / Rujuk dari RS lain (`jalur_masuk` / legacy `jalur_daftar`).
+  final List<NamedCount> jalurMasuk;
   final List<NamedCount> caraBayar;
   final String? message;
+
+  /// Alias for older call sites.
+  List<NamedCount> get jalurDaftar => jalurMasuk;
 
   bool get hasMore => page * limit < total;
 }
@@ -1681,12 +1686,15 @@ class AuthApi {
         ];
       }
 
+      final jalurMasuk = parseCounts(decoded['jalur_masuk']);
       return DoctorPatientLoad(
         items: items,
         page: _count(decoded['page']).clamp(1, 999999),
         limit: _count(decoded['limit']).clamp(1, 100),
         total: _count(decoded['total']),
-        jalurDaftar: parseCounts(decoded['jalur_daftar']),
+        jalurMasuk: jalurMasuk.isNotEmpty
+            ? jalurMasuk
+            : parseCounts(decoded['jalur_daftar']),
         caraBayar: parseCounts(decoded['cara_bayar']),
       );
     } on TimeoutException {

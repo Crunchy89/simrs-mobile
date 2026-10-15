@@ -1,20 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 
-/// Modern summary for total patients + jalur daftar / cara bayar breakdowns.
-class PatientStatsPanel extends StatelessWidget {
+/// Compact, expandable summary: jumlah pasien + jalur masuk + cara bayar.
+class PatientStatsPanel extends StatefulWidget {
   const PatientStatsPanel({
     super.key,
     required this.total,
     this.subtitle,
-    this.jalurDaftar = const [],
+    this.jalurMasuk = const [],
+    List<NamedCount>? jalurDaftar,
     this.caraBayar = const [],
-  });
+    this.initiallyExpanded = false,
+  }) : jalurDaftar = jalurDaftar ?? jalurMasuk;
 
   final int total;
   final String? subtitle;
+
+  /// Jalur masuk (Datang ke RSUD / Rujuk dari RS lain).
+  final List<NamedCount> jalurMasuk;
+
+  /// Alias of [jalurMasuk] for older call sites.
   final List<NamedCount> jalurDaftar;
   final List<NamedCount> caraBayar;
+  final bool initiallyExpanded;
+
+  @override
+  State<PatientStatsPanel> createState() => _PatientStatsPanelState();
+}
+
+class _PatientStatsPanelState extends State<PatientStatsPanel> {
+  late bool _expanded = widget.initiallyExpanded;
 
   static const _palette = <Color>[
     Color(0xFF1A4F4C),
@@ -30,17 +45,18 @@ class PatientStatsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final hasBreakdown = jalurDaftar.isNotEmpty || caraBayar.isNotEmpty;
+    final hasBreakdown =
+        widget.jalurDaftar.isNotEmpty || widget.caraBayar.isNotEmpty;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            colorScheme.primary.withValues(alpha: 0.12),
-            colorScheme.primaryContainer.withValues(alpha: 0.35),
+            colorScheme.primary.withValues(alpha: 0.10),
+            colorScheme.primaryContainer.withValues(alpha: 0.28),
             colorScheme.surface,
           ],
         ),
@@ -48,90 +64,162 @@ class PatientStatsPanel extends StatelessWidget {
           color: colorScheme.outlineVariant.withValues(alpha: 0.45),
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: hasBreakdown
+                ? () => setState(() => _expanded = !_expanded)
+                : null,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.groups_rounded,
+                      color: colorScheme.primary,
+                      size: 20,
+                    ),
                   ),
-                  child: Icon(
-                    Icons.groups_rounded,
-                    color: colorScheme.primary,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Jumlah pasien',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (subtitle != null && subtitle!.isNotEmpty)
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
+                          'Jumlah pasien',
+                          style: theme.textTheme.labelLarge?.copyWith(
                             color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                    ],
+                        if (widget.subtitle != null &&
+                            widget.subtitle!.isNotEmpty)
+                          Text(
+                            widget.subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        if (!_expanded && hasBreakdown)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              _collapsedHint(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                Text(
-                  '$total',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.8,
-                    color: colorScheme.primary,
-                    height: 1,
+                  Text(
+                    '${widget.total}',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.8,
+                      color: colorScheme.primary,
+                      height: 1,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            if (hasBreakdown) ...[
-              const SizedBox(height: 14),
-              Divider(
-                height: 1,
-                color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  if (hasBreakdown) ...[
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        Icons.expand_more_rounded,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              if (jalurDaftar.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _BreakdownSection(
-                  title: 'Jalur daftar',
-                  icon: Icons.route_rounded,
-                  items: jalurDaftar,
-                  palette: _palette,
-                ),
-              ],
-              if (caraBayar.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _BreakdownSection(
-                  title: 'Cara bayar',
-                  icon: Icons.payments_outlined,
-                  items: caraBayar,
-                  palette: _palette.reversed.toList(),
-                ),
-              ],
-            ],
-          ],
-        ),
+            ),
+          ),
+          AnimatedCrossFade(
+            firstChild: const SizedBox.shrink(),
+            secondChild: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Divider(
+                    height: 1,
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                  if (widget.jalurDaftar.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    _BreakdownSection(
+                      title: 'Jalur masuk',
+                      icon: Icons.login_rounded,
+                      items: widget.jalurDaftar,
+                      palette: _palette,
+                    ),
+                  ],
+                  if (widget.caraBayar.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    _BreakdownSection(
+                      title: 'Cara bayar',
+                      icon: Icons.payments_outlined,
+                      items: widget.caraBayar,
+                      palette: _palette.reversed.toList(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            crossFadeState: _expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 220),
+            sizeCurve: Curves.easeOutCubic,
+          ),
+        ],
       ),
     );
+  }
+
+  String _collapsedHint() {
+    final jalur = widget.jalurMasuk.isNotEmpty
+        ? widget.jalurMasuk
+        : widget.jalurDaftar;
+    if (jalur.isNotEmpty) {
+      final bits = [
+        for (final item in jalur.take(2))
+          '${_shortJalurLabel(item.name)} ${item.total}',
+      ];
+      return bits.join(' · ');
+    }
+    if (widget.caraBayar.isNotEmpty) {
+      return 'Ketuk untuk lihat cara bayar';
+    }
+    return 'Ketuk untuk detail';
+  }
+
+  String _shortJalurLabel(String name) {
+    final lower = name.toLowerCase();
+    if (lower.contains('rujuk')) {
+      return 'Rujuk';
+    }
+    if (lower.contains('rsud') || lower.contains('datang')) {
+      return 'RSUD';
+    }
+    return name;
   }
 }
 
@@ -239,7 +327,7 @@ class _StatChip extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 120),
+            constraints: const BoxConstraints(maxWidth: 140),
             child: Text(
               name,
               maxLines: 1,
@@ -272,15 +360,23 @@ class _StatChip extends StatelessWidget {
 }
 
 /// Compact home dashboard summary (jumlah pasien by unit).
-class HomePatientSummaryCard extends StatelessWidget {
+class HomePatientSummaryCard extends StatefulWidget {
   const HomePatientSummaryCard({super.key, required this.counts});
 
   final PatientCounts counts;
 
   @override
+  State<HomePatientSummaryCard> createState() => _HomePatientSummaryCardState();
+}
+
+class _HomePatientSummaryCardState extends State<HomePatientSummaryCard> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final counts = widget.counts;
     final units = <({String label, int value, Color color, IconData icon})>[
       (
         label: 'IGD',
@@ -319,97 +415,112 @@ class HomePatientSummaryCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Jumlah pasien',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${counts.active}',
-                        style: theme.textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.2,
-                          color: colorScheme.primary,
-                          height: 1.05,
-                        ),
-                      ),
-                      Text(
-                        'Aktif hari ini',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    Icons.insights_rounded,
-                    color: colorScheme.primary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: SizedBox(
-                height: 8,
-                child: Row(
-                  children: [
-                    for (final unit in units)
-                      if (unit.value > 0)
-                        Expanded(
-                          flex: unit.value,
-                          child: ColoredBox(color: unit.color),
-                        ),
-                    if (barTotal == 0)
-                      const Expanded(
-                        child: ColoredBox(color: Color(0xFFE0E0E0)),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                for (var i = 0; i < units.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
+      child: Column(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+              child: Row(
+                children: [
                   Expanded(
-                    child: _UnitTile(
-                      label: units[i].label,
-                      value: units[i].value,
-                      percent: (units[i].value / safeBar * 100).round(),
-                      color: units[i].color,
-                      icon: units[i].icon,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Jumlah pasien',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${counts.active}',
+                          style: theme.textTheme.displaySmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1.2,
+                            color: colorScheme.primary,
+                            height: 1.05,
+                          ),
+                        ),
+                        Text(
+                          _expanded
+                              ? 'Aktif hari ini'
+                              : 'IGD ${counts.igd} · Rajal ${counts.rajal} · Ranap ${counts.ranap}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(
+                      Icons.expand_more_rounded,
+                      color: colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ],
-        ),
+          ),
+          AnimatedCrossFade(
+            firstChild: const SizedBox.shrink(),
+            secondChild: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: SizedBox(
+                      height: 8,
+                      child: Row(
+                        children: [
+                          for (final unit in units)
+                            if (unit.value > 0)
+                              Expanded(
+                                flex: unit.value,
+                                child: ColoredBox(color: unit.color),
+                              ),
+                          if (barTotal == 0)
+                            const Expanded(
+                              child: ColoredBox(color: Color(0xFFE0E0E0)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      for (var i = 0; i < units.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(
+                          child: _UnitTile(
+                            label: units[i].label,
+                            value: units[i].value,
+                            percent: (units[i].value / safeBar * 100).round(),
+                            color: units[i].color,
+                            icon: units[i].icon,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            crossFadeState: _expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 220),
+            sizeCurve: Curves.easeOutCubic,
+          ),
+        ],
       ),
     );
   }
