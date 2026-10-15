@@ -6,6 +6,7 @@ import 'package:simrs_mobile/views/doctor_patient_detail_view.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/app_skeleton.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
+import 'package:simrs_mobile/widgets/patient_stats_panel.dart';
 
 class DoctorPatientsView extends StatefulWidget {
   const DoctorPatientsView({
@@ -271,84 +272,44 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              () {
-                                final scope = switch (widget.area) {
-                                  'ranap' => _dateRange == null
-                                      ? 'Pasien aktif (RAWAT)'
-                                      : 'Filter tanggal masuk',
-                                  'pulang' => _dateRange == null
-                                      ? 'Semua pasien pulang'
-                                      : 'Filter tanggal pulang',
-                                  _ => _isTodayOnly
-                                      ? 'Hari ini'
-                                      : 'Filter tanggal',
-                                };
-                                return _hasExtraFilter
-                                    ? '$scope · filter aktif · $_total'
-                                    : '$scope · $_total pasien';
-                              }(),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          if (_hasExtraFilter)
-                            TextButton(
-                              onPressed: () {
-                                _resetFilters();
-                                _load(reset: true);
-                              },
-                              child: const Text('Reset filter'),
-                            ),
-                        ],
+                      PatientStatsPanel(
+                        total: _total,
+                        subtitle: () {
+                          final scope = switch (widget.area) {
+                            'ranap' => _dateRange == null
+                                ? 'Pasien aktif (RAWAT)'
+                                : 'Filter tanggal masuk',
+                            'pulang' => _dateRange == null
+                                ? 'Semua pasien pulang'
+                                : 'Filter tanggal pulang',
+                            _ => _isTodayOnly
+                                ? 'Hari ini'
+                                : 'Filter tanggal',
+                          };
+                          return _hasExtraFilter
+                              ? '$scope · filter aktif'
+                              : scope;
+                        }(),
+                        jalurDaftar: _jalurDaftar,
+                        caraBayar: _caraBayar,
                       ),
-                      if (_jalurDaftar.isNotEmpty || _caraBayar.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        if (_jalurDaftar.isNotEmpty) ...[
-                          Text(
-                            'Jalur daftar',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w700,
-                            ),
+                      if (_hasExtraFilter) ...[
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () {
+                              _resetFilters();
+                              _load(reset: true);
+                            },
+                            icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                            label: const Text('Reset filter'),
                           ),
-                          const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final item in _jalurDaftar)
-                                _InfoPill('${item.name}: ${item.total}'),
-                            ],
-                          ),
-                        ],
-                        if (_caraBayar.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            'Cara bayar',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final item in _caraBayar)
-                                _InfoPill('${item.name}: ${item.total}'),
-                            ],
-                          ),
-                        ],
+                        ),
                       ],
                     ],
                   ),

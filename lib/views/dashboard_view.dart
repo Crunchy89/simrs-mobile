@@ -10,6 +10,7 @@ import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/app_skeleton.dart';
 import 'package:simrs_mobile/widgets/confirm_sign_out.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
+import 'package:simrs_mobile/widgets/patient_stats_panel.dart';
 import 'package:simrs_mobile/widgets/profile_photo.dart';
 
 class DashboardView extends StatefulWidget {
@@ -333,78 +334,7 @@ class _PatientSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    return Material(
-      color: colorScheme.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Pasien',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${counts.active}',
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _CountChip(label: 'Rajal', value: counts.rajal),
-                const SizedBox(width: 8),
-                _CountChip(label: 'IGD', value: counts.igd),
-                const SizedBox(width: 8),
-                _CountChip(label: 'Ranap', value: counts.ranap),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CountChip extends StatelessWidget {
-  const _CountChip({required this.label, required this.value});
-
-  final String label;
-  final int value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Expanded(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.primaryContainer.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Column(
-            children: [
-              Text(
-                '$value',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(label, style: theme.textTheme.bodySmall),
-            ],
-          ),
-        ),
-      ),
-    );
+    return HomePatientSummaryCard(counts: counts);
   }
 }
 

@@ -58,5 +58,7 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Optional local override (not bundled). Use .env.development / .env.production instead.
+# Local environment files (copy from *.example).
 .env
+.env.development
+.env.production

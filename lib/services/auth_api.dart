@@ -4,6 +4,18 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:simrs_mobile/services/api_base_url.dart';
 
+/// Matches flutter-api `registerV1` (`/api/v1`; legacy `/api` still works).
+const kApiRoot = '/api/v1';
+
+Uri apiUri(String baseUrl, String path, [Map<String, String>? query]) {
+  final normalized = path.startsWith('/') ? path : '/$path';
+  final uri = Uri.parse('$baseUrl$kApiRoot$normalized');
+  if (query == null || query.isEmpty) {
+    return uri;
+  }
+  return uri.replace(queryParameters: query);
+}
+
 class StaffProfile {
   const StaffProfile({
     required this.id,
@@ -1270,7 +1282,7 @@ class AuthApi {
     try {
       final response = await _client
           .post(
-            Uri.parse('$baseUrl/api/login'),
+            apiUri(baseUrl, '/login'),
             headers: const {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -1321,7 +1333,7 @@ class AuthApi {
     try {
       final response = await _client
           .get(
-            Uri.parse('$baseUrl/api/me'),
+            apiUri(baseUrl, '/me'),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -1349,7 +1361,7 @@ class AuthApi {
     try {
       final response = await _client
           .get(
-            Uri.parse('$baseUrl/api/home'),
+            apiUri(baseUrl, '/home'),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -1383,7 +1395,7 @@ class AuthApi {
   ) async {
     final request = http.MultipartRequest(
       'POST',
-      Uri.parse('$baseUrl/api/me/foto'),
+      apiUri(baseUrl, '/me/foto'),
     );
     request.headers['Authorization'] = 'Bearer $token';
     request.files.add(
@@ -1418,7 +1430,7 @@ class AuthApi {
     try {
       final response = await _client
           .post(
-            Uri.parse('$baseUrl/api/forgot-password'),
+            apiUri(baseUrl, '/forgot-password'),
             headers: const {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -1462,7 +1474,7 @@ class AuthApi {
       };
       final response = await _client
           .post(
-            Uri.parse('$baseUrl/api/help'),
+            apiUri(baseUrl, '/help'),
             headers: headers,
             body: jsonEncode({
               'name': name,
@@ -1501,7 +1513,7 @@ class AuthApi {
     try {
       final response = await _client
           .post(
-            Uri.parse('$baseUrl/api/reset-password'),
+            apiUri(baseUrl, '/reset-password'),
             headers: const {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -1545,7 +1557,7 @@ class AuthApi {
     try {
       final response = await _client
           .post(
-            Uri.parse('$baseUrl/api/me/profile'),
+            apiUri(baseUrl, '/me/profile'),
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -1585,7 +1597,7 @@ class AuthApi {
     try {
       final response = await _client
           .get(
-            Uri.parse('$baseUrl/api/doctor/rooms'),
+            apiUri(baseUrl, '/doctor/rooms'),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -1633,9 +1645,7 @@ class AuthApi {
       };
       final response = await _client
           .get(
-            Uri.parse(
-              '$baseUrl/api/doctor/patients',
-            ).replace(queryParameters: query),
+            apiUri(baseUrl, '/doctor/patients', query),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -1693,7 +1703,7 @@ class AuthApi {
     try {
       final response = await _client
           .get(
-            Uri.parse('$baseUrl/api/doctor/asesmen-pulang').replace(
+            apiUri(baseUrl, '/doctor/asesmen-pulang').replace(
               queryParameters: {
                 'referencenumber': referenceNumber.trim(),
               },
@@ -1732,7 +1742,7 @@ class AuthApi {
     try {
       final response = await _client
           .post(
-            Uri.parse('$baseUrl/api/doctor/asesmen-pulang'),
+            apiUri(baseUrl, '/doctor/asesmen-pulang'),
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -1777,7 +1787,7 @@ class AuthApi {
     try {
       final response = await _client
           .get(
-            Uri.parse('$baseUrl/api/doctor/hasil-rad').replace(
+            apiUri(baseUrl, '/doctor/hasil-rad').replace(
               queryParameters: {'id': id.trim()},
             ),
             headers: {
@@ -1810,7 +1820,7 @@ class AuthApi {
     try {
       final response = await _client
           .get(
-            Uri.parse('$baseUrl/api/doctor/hasil-lpk').replace(
+            apiUri(baseUrl, '/doctor/hasil-lpk').replace(
               queryParameters: {'order': order.trim()},
             ),
             headers: {
@@ -1853,7 +1863,7 @@ class AuthApi {
     try {
       final response = await _client
           .get(
-            Uri.parse('$baseUrl/api/doctor/histori-pelayanan').replace(
+            apiUri(baseUrl, '/doctor/histori-pelayanan').replace(
               queryParameters: {'pasienid': patientId.trim()},
             ),
             headers: {
@@ -1943,7 +1953,7 @@ class AuthApi {
     try {
       final response = await _client
           .get(
-            Uri.parse('$baseUrl/api/doctor/tbak/staff'),
+            apiUri(baseUrl, '/doctor/tbak/staff'),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -1994,7 +2004,7 @@ class AuthApi {
     try {
       final response = await _client
           .post(
-            Uri.parse('$baseUrl/api/doctor/cppt/tbak'),
+            apiUri(baseUrl, '/doctor/cppt/tbak'),
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -2035,7 +2045,7 @@ class AuthApi {
   }) {
     return _cpptVerifikasi(
       token,
-      path: '/api/doctor/cppt/verifikasi',
+      path: '$kApiRoot/doctor/cppt/verifikasi',
       id: id,
       fallbackError: 'Gagal Verifikasi !',
       fallbackSuccess: 'Verifikasi Selesai',
@@ -2048,7 +2058,7 @@ class AuthApi {
   }) {
     return _cpptVerifikasi(
       token,
-      path: '/api/doctor/cppt/batal-verifikasi',
+      path: '$kApiRoot/doctor/cppt/batal-verifikasi',
       id: id,
       fallbackError: 'Gagal batalkan verifikasi',
       fallbackSuccess: 'Verifikasi dibatalkan',
@@ -2099,7 +2109,7 @@ class AuthApi {
     required String referenceNumber,
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl/api/doctor/clip/availability').replace(
+      final uri = apiUri(baseUrl, '/doctor/clip/availability').replace(
         queryParameters: {'referencenumber': referenceNumber},
       );
       final response = await _client
@@ -2131,7 +2141,7 @@ class AuthApi {
     required String referenceNumber,
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl/api/doctor/clip/radiologi').replace(
+      final uri = apiUri(baseUrl, '/doctor/clip/radiologi').replace(
         queryParameters: {'referencenumber': referenceNumber},
       );
       final response = await _client
@@ -2173,7 +2183,7 @@ class AuthApi {
   }) {
     return _clipLab(
       token,
-      path: '/api/doctor/clip/lab-pk',
+      path: '$kApiRoot/doctor/clip/lab-pk',
       referenceNumber: referenceNumber,
       fallbackError: 'Data Lab PK gagal dimuat',
     );
@@ -2185,7 +2195,7 @@ class AuthApi {
   }) {
     return _clipLab(
       token,
-      path: '/api/doctor/clip/lab-mik',
+      path: '$kApiRoot/doctor/clip/lab-mik',
       referenceNumber: referenceNumber,
       fallbackError: 'Data Lab Mikrobiologi gagal dimuat',
     );
@@ -2196,7 +2206,7 @@ class AuthApi {
     required String referenceNumber,
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl/api/doctor/clip/patologi-anatomi').replace(
+      final uri = apiUri(baseUrl, '/doctor/clip/patologi-anatomi').replace(
         queryParameters: {'referencenumber': referenceNumber},
       );
       final response = await _client
@@ -2281,7 +2291,7 @@ class AuthApi {
     required String referenceNumber,
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl/api/doctor/tindakan/session').replace(
+      final uri = apiUri(baseUrl, '/doctor/tindakan/session').replace(
         queryParameters: {
           'area': area,
           'referencenumber': referenceNumber,
@@ -2318,7 +2328,7 @@ class AuthApi {
     String classroom = '',
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl/api/doctor/tindakan/search').replace(
+      final uri = apiUri(baseUrl, '/doctor/tindakan/search').replace(
         queryParameters: {
           'area': area,
           'q': query,
@@ -2359,7 +2369,7 @@ class AuthApi {
     try {
       final response = await _client
           .post(
-            Uri.parse('$baseUrl/api/doctor/tindakan/detail'),
+            apiUri(baseUrl, '/doctor/tindakan/detail'),
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -2394,7 +2404,7 @@ class AuthApi {
     required String referenceNumber,
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl/api/doctor/tindakan').replace(
+      final uri = apiUri(baseUrl, '/doctor/tindakan').replace(
         queryParameters: {
           'area': area,
           'referencenumber': referenceNumber,
@@ -2433,7 +2443,7 @@ class AuthApi {
     required String referenceNumber,
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl/api/doctor/eresep/session').replace(
+      final uri = apiUri(baseUrl, '/doctor/eresep/session').replace(
         queryParameters: {
           'area': area,
           'referencenumber': referenceNumber,
@@ -2469,7 +2479,7 @@ class AuthApi {
     String locationCode = '',
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl/api/doctor/eresep/obat').replace(
+      final uri = apiUri(baseUrl, '/doctor/eresep/obat').replace(
         queryParameters: {
           'q': query,
           if (locationCode.isNotEmpty) 'locationcode': locationCode,
@@ -2509,7 +2519,7 @@ class AuthApi {
     try {
       final response = await _client
           .post(
-            Uri.parse('$baseUrl/api/doctor/eresep/detail'),
+            apiUri(baseUrl, '/doctor/eresep/detail'),
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -2545,7 +2555,7 @@ class AuthApi {
     try {
       final response = await _client
           .put(
-            Uri.parse('$baseUrl/api/doctor/eresep/detail'),
+            apiUri(baseUrl, '/doctor/eresep/detail'),
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -2581,7 +2591,7 @@ class AuthApi {
     try {
       final response = await _client
           .delete(
-            Uri.parse('$baseUrl/api/doctor/eresep/detail/$id'),
+            apiUri(baseUrl, '/doctor/eresep/detail/$id'),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -2614,7 +2624,7 @@ class AuthApi {
     String referenceNumber = '',
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl/api/doctor/eresep').replace(
+      final uri = apiUri(baseUrl, '/doctor/eresep').replace(
         queryParameters: {
           if (journalNumber.isNotEmpty) 'journalnumber': journalNumber,
           if (referenceNumber.isNotEmpty) 'referencenumber': referenceNumber,
@@ -2651,7 +2661,7 @@ class AuthApi {
     try {
       final response = await _client
           .get(
-            Uri.parse('$baseUrl/api/beds'),
+            apiUri(baseUrl, '/beds'),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -2734,7 +2744,7 @@ class AuthApi {
     try {
       final response = await _client
           .post(
-            Uri.parse('$baseUrl/api/me/password'),
+            apiUri(baseUrl, '/me/password'),
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -2773,7 +2783,7 @@ class AuthApi {
     try {
       await _client
           .post(
-            Uri.parse('$baseUrl/api/logout'),
+            apiUri(baseUrl, '/logout'),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
