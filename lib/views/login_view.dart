@@ -245,7 +245,16 @@ class _LoginViewState extends State<LoginView> {
       return;
     }
 
-    if (outcome.rateLimited || outcome.retryAfter != null) {
+    // Network / server unreachable: never count toward lockout.
+    if (outcome.unreachable) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(outcome.message)));
+      return;
+    }
+
+    // Server locked after wrong passwords — mirror wait, do not add another fail.
+    if (outcome.credentialLock) {
       final wait = outcome.retryAfter ?? LoginLockout.lockDuration;
       await _lockout.applyServerLock(email, wait);
       if (!mounted) {
@@ -261,21 +270,32 @@ class _LoginViewState extends State<LoginView> {
       return;
     }
 
-    final wait = await _lockout.registerFailure(email);
-    if (!mounted) {
+    // IP flood / other 429: show API message only (not a password lockout).
+    if (outcome.rateLimited) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(outcome.message)));
       return;
     }
-    if (wait != null) {
-      await _refreshLockout();
+
+    // Only wrong email/password (401) counts toward 3-strike lockout.
+    if (outcome.wrongCredentials) {
+      final wait = await _lockout.registerFailure(email);
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(_lockMessage(wait))));
-      return;
+      if (wait != null) {
+        await _refreshLockout();
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(_lockMessage(wait))));
+        return;
+      }
     }
-    await _refreshLockout();
+
     if (!mounted) {
       return;
     }

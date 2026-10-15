@@ -4,12 +4,22 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:simrs_mobile/services/api_base_url.dart';
 
-/// Matches flutter-api `registerV1` (`/api/v1`; legacy `/api` still works).
+/// Matches flutter-api `registerV1` — all HTTP APIs are under `/api/v1`.
 const kApiRoot = '/api/v1';
 
 Uri apiUri(String baseUrl, String path, [Map<String, String>? query]) {
-  final normalized = path.startsWith('/') ? path : '/$path';
-  final uri = Uri.parse('$baseUrl$kApiRoot$normalized');
+  final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+  var normalized = path.trim();
+  if (normalized.startsWith(kApiRoot)) {
+    normalized = normalized.substring(kApiRoot.length);
+  } else if (normalized == '/api' || normalized.startsWith('/api/')) {
+    // Strip accidental legacy `/api` prefix so callers stay on v1.
+    normalized = normalized.substring('/api'.length);
+  }
+  if (!normalized.startsWith('/')) {
+    normalized = '/$normalized';
+  }
+  final uri = Uri.parse('$base$kApiRoot$normalized');
   if (query == null || query.isEmpty) {
     return uri;
   }
@@ -1211,6 +1221,9 @@ class LoginOutcome {
     this.user,
     this.retryAfter,
     this.rateLimited = false,
+    this.wrongCredentials = false,
+    this.unreachable = false,
+    this.credentialLock = false,
   });
 
   final bool success;
@@ -1218,9 +1231,20 @@ class LoginOutcome {
   final String? token;
   final StaffProfile? user;
 
-  /// Present when the API or client lockout asks the user to wait.
+  /// Present when the API asks the user to wait (Retry-After / terkunci).
   final Duration? retryAfter;
+
+  /// HTTP 429 or API `terkunci` (IP flood or credential lock).
   final bool rateLimited;
+
+  /// True only for HTTP 401 wrong email/password — counts toward client lockout.
+  final bool wrongCredentials;
+
+  /// Timeout / socket / unreachable host — must not count toward lockout.
+  final bool unreachable;
+
+  /// Server locked this email after failed passwords (`kunci: login`).
+  final bool credentialLock;
 }
 
 class ProfileLoad {
@@ -1301,10 +1325,17 @@ class AuthApi {
           )
           .timeout(const Duration(seconds: 15));
 
-      final decoded = jsonDecode(response.body);
+      Object? decoded;
+      try {
+        decoded = jsonDecode(response.body);
+      } on Object {
+        decoded = null;
+      }
       final message = decoded is Map && decoded['pesan'] is String
           ? decoded['pesan'] as String
-          : 'Login failed';
+          : (response.statusCode == 0
+                ? 'Could not reach the server'
+                : 'Login failed');
       final success =
           response.statusCode == 200 &&
           decoded is Map &&
@@ -1314,9 +1345,15 @@ class AuthApi {
           ? decoded['token'] as String
           : null;
       final retryAfter = _loginRetryAfter(response, decoded);
-      final rateLimited =
-          response.statusCode == 429 ||
-          (decoded is Map && decoded['terkunci'] == true);
+      final terkunci = decoded is Map && decoded['terkunci'] == true;
+      final rateLimited = response.statusCode == 429 || terkunci;
+      final kunci = decoded is Map ? _text(decoded['kunci']).toLowerCase() : '';
+      // Credential lock from LoginGuard; IP flood limiter uses kunci=rate.
+      final credentialLock = rateLimited &&
+          (kunci == 'login' ||
+              (kunci.isEmpty &&
+                  message.toLowerCase().contains('percobaan gagal')));
+      final wrongCredentials = response.statusCode == 401;
 
       return LoginOutcome(
         success: success,
@@ -1325,16 +1362,26 @@ class AuthApi {
         user: _profileFrom(userJson),
         retryAfter: retryAfter,
         rateLimited: rateLimited,
+        wrongCredentials: wrongCredentials,
+        credentialLock: credentialLock,
       );
     } on TimeoutException {
       return const LoginOutcome(
         success: false,
         message: 'Could not reach the server',
+        unreachable: true,
+      );
+    } on http.ClientException {
+      return const LoginOutcome(
+        success: false,
+        message: 'Could not reach the server',
+        unreachable: true,
       );
     } on Object {
       return const LoginOutcome(
         success: false,
         message: 'Could not reach the server',
+        unreachable: true,
       );
     }
   }
@@ -1975,9 +2022,7 @@ class AuthApi {
       };
       final response = await _client
           .get(
-            Uri.parse(
-              '$baseUrl/api/doctor/records',
-            ).replace(queryParameters: query),
+            apiUri(baseUrl, '/doctor/records', query),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -2105,7 +2150,7 @@ class AuthApi {
   }) {
     return _cpptVerifikasi(
       token,
-      path: '$kApiRoot/doctor/cppt/verifikasi',
+      path: '/doctor/cppt/verifikasi',
       id: id,
       fallbackError: 'Gagal Verifikasi !',
       fallbackSuccess: 'Verifikasi Selesai',
@@ -2118,7 +2163,7 @@ class AuthApi {
   }) {
     return _cpptVerifikasi(
       token,
-      path: '$kApiRoot/doctor/cppt/batal-verifikasi',
+      path: '/doctor/cppt/batal-verifikasi',
       id: id,
       fallbackError: 'Gagal batalkan verifikasi',
       fallbackSuccess: 'Verifikasi dibatalkan',
@@ -2135,7 +2180,7 @@ class AuthApi {
     try {
       final response = await _client
           .post(
-            Uri.parse('$baseUrl$path'),
+            apiUri(baseUrl, path),
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -2243,7 +2288,7 @@ class AuthApi {
   }) {
     return _clipLab(
       token,
-      path: '$kApiRoot/doctor/clip/lab-pk',
+      path: '/doctor/clip/lab-pk',
       referenceNumber: referenceNumber,
       fallbackError: 'Data Lab PK gagal dimuat',
     );
@@ -2255,7 +2300,7 @@ class AuthApi {
   }) {
     return _clipLab(
       token,
-      path: '$kApiRoot/doctor/clip/lab-mik',
+      path: '/doctor/clip/lab-mik',
       referenceNumber: referenceNumber,
       fallbackError: 'Data Lab Mikrobiologi gagal dimuat',
     );
@@ -2309,9 +2354,9 @@ class AuthApi {
     required String fallbackError,
   }) async {
     try {
-      final uri = Uri.parse('$baseUrl$path').replace(
-        queryParameters: {'referencenumber': referenceNumber},
-      );
+      final uri = apiUri(baseUrl, path, {
+        'referencenumber': referenceNumber,
+      });
       final response = await _client
           .get(
             uri,
@@ -2753,18 +2798,18 @@ class AuthApi {
   }
 
   Future<HistoryLoad> loginHistory(String token) {
-    return _history(token, '/api/me/logins');
+    return _history(token, '/me/logins');
   }
 
   Future<HistoryLoad> activityHistory(String token) {
-    return _history(token, '/api/me/activity');
+    return _history(token, '/me/activity');
   }
 
   Future<HistoryLoad> _history(String token, String path) async {
     try {
       final response = await _client
           .get(
-            Uri.parse('$baseUrl$path'),
+            apiUri(baseUrl, path),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',

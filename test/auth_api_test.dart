@@ -6,12 +6,27 @@ import 'package:http/testing.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 
 void main() {
+  test('apiUri builds /api/v1 paths and rewrites legacy /api', () {
+    expect(
+      apiUri('http://host:4444/', '/home').toString(),
+      'http://host:4444/api/v1/home',
+    );
+    expect(
+      apiUri('http://host:4444', '/api/doctor/records').toString(),
+      'http://host:4444/api/v1/doctor/records',
+    );
+    expect(
+      apiUri('http://host:4444', '/api/v1/me/logins').toString(),
+      'http://host:4444/api/v1/me/logins',
+    );
+  });
+
   test('login posts username and returns the API message', () async {
     final api = AuthApi(
       baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
         expect(request.method, 'POST');
-        expect(request.url.toString(), 'http://localhost:4444/api/login');
+        expect(request.url.toString(), 'http://localhost:4444/api/v1/login');
         return http.Response(
           jsonEncode({'berhasil': false, 'pesan': 'Email atau Password salah'}),
           401,
@@ -33,7 +48,7 @@ void main() {
       baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
         expect(request.method, 'GET');
-        expect(request.url.toString(), 'http://localhost:4444/api/me');
+        expect(request.url.toString(), 'http://localhost:4444/api/v1/me');
         expect(request.headers['Authorization'], 'Bearer test-token');
         return http.Response(
           jsonEncode({
@@ -79,7 +94,7 @@ void main() {
     final api = AuthApi(
       baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
-        expect(request.url.toString(), 'http://localhost:4444/api/me/password');
+        expect(request.url.toString(), 'http://localhost:4444/api/v1/me/password');
         expect(request.headers['Authorization'], 'Bearer test-token');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['old_password'], 'secret0');
@@ -106,7 +121,7 @@ void main() {
     final api = AuthApi(
       baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
-        expect(request.url.toString(), 'http://localhost:4444/api/me/profile');
+        expect(request.url.toString(), 'http://localhost:4444/api/v1/me/profile');
         expect(request.headers['Authorization'], 'Bearer test-token');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['firstname'], 'Siti');
@@ -137,7 +152,7 @@ void main() {
       client: MockClient((request) async {
         expect(
           request.url.toString(),
-          'http://localhost:4444/api/forgot-password',
+          'http://localhost:4444/api/v1/forgot-password',
         );
         expect(request.headers.containsKey('Authorization'), isFalse);
         final body = jsonDecode(request.body) as Map<String, dynamic>;
