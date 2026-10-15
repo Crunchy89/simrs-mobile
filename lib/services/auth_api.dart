@@ -199,6 +199,7 @@ class PatientCounts {
     this.rajal = 0,
     this.ranap = 0,
     this.active = 0,
+    this.missingAsesmenPulang = 0,
   });
 
   factory PatientCounts.fromJson(Map<String, dynamic> json) {
@@ -207,6 +208,7 @@ class PatientCounts {
       rajal: _count(json['rajal']),
       ranap: _count(json['ranap']),
       active: _count(json['active']),
+      missingAsesmenPulang: _count(json['missing_asesmen_pulang']),
     );
   }
 
@@ -214,6 +216,9 @@ class PatientCounts {
   final int rajal;
   final int ranap;
   final int active;
+
+  /// Discharged patients without asesmen pulang (all dates, doctor-scoped).
+  final int missingAsesmenPulang;
 }
 
 class NamedCount {
@@ -1696,6 +1701,53 @@ class AuthApi {
             ? jalurMasuk
             : parseCounts(decoded['jalur_daftar']),
         caraBayar: parseCounts(decoded['cara_bayar']),
+      );
+    } on TimeoutException {
+      return const DoctorPatientLoad(message: 'Could not reach the server');
+    } on Object {
+      return const DoctorPatientLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<DoctorPatientLoad> missingAsesmenPulang(
+    String token, {
+    int page = 1,
+    int limit = 20,
+  }) async {
+    try {
+      final response = await _client
+          .get(
+            apiUri(baseUrl, '/doctor/pulang-missing-asesmen', {
+              'page': '$page',
+              'limit': '$limit',
+            }),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Notifikasi gagal dimuat';
+        return DoctorPatientLoad(message: message);
+      }
+      final raw = decoded['items'];
+      final items = <DoctorPatient>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              DoctorPatient.fromJson(item)
+            else if (item is Map)
+              DoctorPatient.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return DoctorPatientLoad(
+        items: items,
+        page: _count(decoded['page']).clamp(1, 999999),
+        limit: _count(decoded['limit']).clamp(1, 100),
+        total: _count(decoded['total']),
       );
     } on TimeoutException {
       return const DoctorPatientLoad(message: 'Could not reach the server');

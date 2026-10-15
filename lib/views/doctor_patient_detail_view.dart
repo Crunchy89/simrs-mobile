@@ -314,10 +314,49 @@ class _MenuItem {
 }
 
 List<_MenuSection> _menusFor(String area, {bool hasResume = false}) {
-  final historiCpptPatient = switch (area) {
-    'igd' => 'Histori CPPT IGD / IRJ',
-    'ranap' || 'pulang' => 'Histori CPPT Rajal',
-    _ => 'Histori CPPT',
+  // Website RME menus differ by area:
+  // IGD/Ranap/Pulang: Terintegrasi (by visit) + asesmen awal (by pasienid)
+  // Rajal poli: Asesmen Awal + all-visit CPPT by pasienid (no Terintegrasi)
+  final historiCpptItems = switch (area) {
+    'rajal' => const [
+      _MenuItem(
+        title: 'Histori CPPT Asesmen Awal',
+        kind: 'cppt_asesmen',
+        icon: Icons.history,
+      ),
+      _MenuItem(
+        title: 'Histori CPPT',
+        kind: 'cppt_pasien',
+        icon: Icons.laptop_mac_outlined,
+      ),
+    ],
+    'igd' => const [
+      _MenuItem(
+        title: 'Histori CPPT Terintegrasi',
+        kind: 'cppt',
+        icon: Icons.laptop_mac_outlined,
+        useJournal: true,
+      ),
+      _MenuItem(
+        title: 'Histori CPPT IGD / IRJ',
+        kind: 'cppt_asesmen',
+        icon: Icons.history,
+      ),
+    ],
+    _ => const [
+      // ranap / pulang
+      _MenuItem(
+        title: 'Histori CPPT Terintegrasi',
+        kind: 'cppt',
+        icon: Icons.laptop_mac_outlined,
+        useJournal: true,
+      ),
+      _MenuItem(
+        title: 'Histori CPPT Rajal',
+        kind: 'cppt_asesmen',
+        icon: Icons.history,
+      ),
+    ],
   };
 
   final inputItems = <_MenuItem>[
@@ -339,17 +378,7 @@ List<_MenuSection> _menusFor(String area, {bool hasResume = false}) {
   return [
     _MenuSection('Input RME', inputItems),
     _MenuSection('Histori Pasien', [
-      _MenuItem(
-        title: 'Histori CPPT Terintegrasi',
-        kind: 'cppt',
-        icon: Icons.laptop_mac_outlined,
-        useJournal: true,
-      ),
-      _MenuItem(
-        title: historiCpptPatient,
-        kind: 'cppt',
-        icon: Icons.history,
-      ),
+      ...historiCpptItems,
       _MenuItem(
         title: area == 'igd' ? 'Histori Pelayanan Pasien' : 'Histori Pelayanan',
         kind: 'visits',

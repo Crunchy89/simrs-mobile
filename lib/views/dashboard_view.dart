@@ -5,6 +5,7 @@ import 'package:simrs_mobile/services/biometric_unlock.dart';
 import 'package:simrs_mobile/services/menu_assets.dart';
 import 'package:simrs_mobile/views/bed_view.dart';
 import 'package:simrs_mobile/views/doctor_patients_view.dart';
+import 'package:simrs_mobile/views/missing_asesmen_sheet.dart';
 import 'package:simrs_mobile/views/profile_view.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/app_skeleton.dart';
@@ -175,6 +176,20 @@ class _DashboardViewState extends State<DashboardView> {
                 child: Row(
                   children: [
                     const Spacer(),
+                    _AsesmenNotifButton(
+                      count: home?.patients?.missingAsesmenPulang ?? 0,
+                      onPressed: () async {
+                        await showMissingAsesmenSheet(
+                          context: context,
+                          token: widget.token,
+                          authApi: widget.authApi,
+                        );
+                        if (!mounted) {
+                          return;
+                        }
+                        await _load();
+                      },
+                    ),
                     IconButton(
                       tooltip: 'Profile',
                       style: IconButton.styleFrom(
@@ -612,6 +627,37 @@ class _DashboardMessage extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(onPressed: onRetry, child: const Text('Try again')),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AsesmenNotifButton extends StatelessWidget {
+  const _AsesmenNotifButton({required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: count > 0
+          ? '$count asesmen pulang belum diisi'
+          : 'Asesmen pulang',
+      style: IconButton.styleFrom(
+        minimumSize: const Size(44, 44),
+        visualDensity: VisualDensity.standard,
+      ),
+      onPressed: onPressed,
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text(count > 99 ? '99+' : '$count'),
+        backgroundColor: colorScheme.error,
+        child: Icon(
+          Icons.notifications_outlined,
+          color: count > 0 ? colorScheme.error : null,
         ),
       ),
     );

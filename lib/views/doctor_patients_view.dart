@@ -46,9 +46,11 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
 
   static const _pageSize = 20;
 
-  /// RME IGD/Rajal default to today. Ranap/Pulang load all (still paginated).
+  /// IGD/Rajal/Pulang default to today. Ranap loads all active RAWAT.
   bool get _defaultsToToday =>
-      widget.area == 'igd' || widget.area == 'rajal';
+      widget.area == 'igd' ||
+      widget.area == 'rajal' ||
+      widget.area == 'pulang';
 
   bool get _supportsRoomFilter => widget.area == 'pulang';
 
@@ -283,8 +285,8 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                             'ranap' => _dateRange == null
                                 ? 'Pasien aktif (RAWAT)'
                                 : 'Filter tanggal masuk',
-                            'pulang' => _dateRange == null
-                                ? 'Semua pasien pulang'
+                            'pulang' => _isTodayOnly
+                                ? 'Hari ini (pulang)'
                                 : 'Filter tanggal pulang',
                             _ => _isTodayOnly
                                 ? 'Hari ini'

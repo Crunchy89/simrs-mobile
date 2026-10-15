@@ -199,10 +199,12 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isFiles = widget.kind == 'files';
-    final isCppt = widget.kind == 'cppt';
-    // TBAK / verifikasi actions only for Histori CPPT Terintegrasi (journal set).
-    // History CPPT (pasienid only) is read-only — matches website historyOnly.
-    final canActOnCppt = isCppt && widget.journal.trim().isNotEmpty;
+    final isCppt = widget.kind == 'cppt' ||
+        widget.kind == 'cppt_asesmen' ||
+        widget.kind == 'cppt_pasien';
+    // TBAK / verifikasi only for Terintegrasi (visit-scoped resume_cppt_rme).
+    final canActOnCppt =
+        widget.kind == 'cppt' && widget.journal.trim().isNotEmpty;
 
     return Scaffold(
         body: AppPage(

@@ -379,16 +379,16 @@ class _HomePatientSummaryCardState extends State<HomePatientSummaryCard> {
     final counts = widget.counts;
     final units = <({String label, int value, Color color, IconData icon})>[
       (
-        label: 'IGD',
-        value: counts.igd,
-        color: const Color(0xFFE53935),
-        icon: Icons.local_hospital_outlined,
-      ),
-      (
         label: 'Rajal',
         value: counts.rajal,
         color: const Color(0xFF1A4F4C),
         icon: Icons.medical_services_outlined,
+      ),
+      (
+        label: 'IGD',
+        value: counts.igd,
+        color: const Color(0xFFE53935),
+        icon: Icons.local_hospital_outlined,
       ),
       (
         label: 'Ranap',
@@ -448,7 +448,7 @@ class _HomePatientSummaryCardState extends State<HomePatientSummaryCard> {
                         Text(
                           _expanded
                               ? 'Aktif hari ini'
-                              : 'IGD ${counts.igd} · Rajal ${counts.rajal} · Ranap ${counts.ranap}',
+                              : 'Rajal ${counts.rajal} · IGD ${counts.igd} · Ranap ${counts.ranap}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
