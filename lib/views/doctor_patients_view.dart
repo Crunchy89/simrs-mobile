@@ -28,6 +28,8 @@ class DoctorPatientsView extends StatefulWidget {
 class _DoctorPatientsViewState extends State<DoctorPatientsView> {
   final _scroll = ScrollController();
   final List<DoctorPatient> _items = [];
+  List<NamedCount> _jalurDaftar = const [];
+  List<NamedCount> _caraBayar = const [];
   String? _error;
   bool _loading = true;
   bool _loadingMore = false;
@@ -133,6 +135,8 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
         _total = 0;
         _hasMore = true;
         _items.clear();
+        _jalurDaftar = const [];
+        _caraBayar = const [];
       });
     } else {
       if (!_hasMore || _loadingMore) {
@@ -167,6 +171,10 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
       _page = result.page;
       _total = result.total;
       _hasMore = result.hasMore;
+      if (reset || _jalurDaftar.isEmpty) {
+        _jalurDaftar = result.jalurDaftar;
+        _caraBayar = result.caraBayar;
+      }
       _items.addAll(result.items);
     });
   }
@@ -264,39 +272,84 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          () {
-                            final scope = switch (widget.area) {
-                              'ranap' => _dateRange == null
-                                  ? 'Pasien aktif (RAWAT)'
-                                  : 'Filter tanggal masuk',
-                              'pulang' => _dateRange == null
-                                  ? 'Semua pasien pulang'
-                                  : 'Filter tanggal pulang',
-                              _ => _isTodayOnly
-                                  ? 'Hari ini'
-                                  : 'Filter tanggal',
-                            };
-                            return _hasExtraFilter
-                                ? '$scope · filter aktif · $_total'
-                                : '$scope · $_total pasien';
-                          }(),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              () {
+                                final scope = switch (widget.area) {
+                                  'ranap' => _dateRange == null
+                                      ? 'Pasien aktif (RAWAT)'
+                                      : 'Filter tanggal masuk',
+                                  'pulang' => _dateRange == null
+                                      ? 'Semua pasien pulang'
+                                      : 'Filter tanggal pulang',
+                                  _ => _isTodayOnly
+                                      ? 'Hari ini'
+                                      : 'Filter tanggal',
+                                };
+                                return _hasExtraFilter
+                                    ? '$scope · filter aktif · $_total'
+                                    : '$scope · $_total pasien';
+                              }(),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                           ),
-                        ),
+                          if (_hasExtraFilter)
+                            TextButton(
+                              onPressed: () {
+                                _resetFilters();
+                                _load(reset: true);
+                              },
+                              child: const Text('Reset filter'),
+                            ),
+                        ],
                       ),
-                      if (_hasExtraFilter)
-                        TextButton(
-                          onPressed: () {
-                            _resetFilters();
-                            _load(reset: true);
-                          },
-                          child: const Text('Reset filter'),
-                        ),
+                      if (_jalurDaftar.isNotEmpty || _caraBayar.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        if (_jalurDaftar.isNotEmpty) ...[
+                          Text(
+                            'Jalur daftar',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final item in _jalurDaftar)
+                                _InfoPill('${item.name}: ${item.total}'),
+                            ],
+                          ),
+                        ],
+                        if (_caraBayar.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Cara bayar',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final item in _caraBayar)
+                                _InfoPill('${item.name}: ${item.total}'),
+                            ],
+                          ),
+                        ],
+                      ],
                     ],
                   ),
                 ),
@@ -456,12 +509,27 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                                                             .isNotEmpty ||
                                                         patient
                                                             .at
-                                                            .isNotEmpty) ...[
+                                                            .isNotEmpty ||
+                                                        widget.area ==
+                                                            'pulang') ...[
                                                       const SizedBox(height: 8),
                                                       Wrap(
                                                         spacing: 6,
                                                         runSpacing: 6,
                                                         children: [
+                                                          if (widget.area ==
+                                                              'pulang')
+                                                            _InfoPill(
+                                                              patient.hasResume
+                                                                  ? 'Resume: ADA'
+                                                                  : 'Resume: TIDAK ADA',
+                                                              tone: patient
+                                                                      .hasResume
+                                                                  ? _PillTone
+                                                                        .success
+                                                                  : _PillTone
+                                                                        .danger,
+                                                            ),
                                                           if (patient
                                                               .status
                                                               .isNotEmpty)
@@ -508,22 +576,36 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
   }
 }
 
+enum _PillTone { neutral, success, danger }
+
 class _InfoPill extends StatelessWidget {
-  const _InfoPill(this.label);
+  const _InfoPill(this.label, {this.tone = _PillTone.neutral});
 
   final String label;
+  final _PillTone tone;
 
   @override
   Widget build(BuildContext context) {
+    final bg = switch (tone) {
+      _PillTone.success => const Color(0xFFE8F5E9),
+      _PillTone.danger => const Color(0xFFFFEBEE),
+      _PillTone.neutral => const Color(0xFFEEF2F6),
+    };
+    final fg = switch (tone) {
+      _PillTone.success => const Color(0xFF2E7D32),
+      _PillTone.danger => const Color(0xFFC62828),
+      _PillTone.neutral => null,
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF2F6),
+        color: bg,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: fg,
           fontWeight: FontWeight.w600,
         ),
       ),

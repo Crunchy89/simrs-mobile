@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
+import 'package:simrs_mobile/views/doctor_asesmen_pulang_sheet.dart';
 import 'package:simrs_mobile/views/doctor_histori_pelayanan_view.dart';
 import 'package:simrs_mobile/views/doctor_patient_records_view.dart';
 import 'package:simrs_mobile/views/doctor_eresep_sheet.dart';
@@ -23,7 +24,7 @@ class DoctorPatientDetailView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final menus = _menusFor(patient.area);
+    final menus = _menusFor(patient.area, hasResume: patient.hasResume);
     final initials = _initials(patient.patientName);
 
     return Scaffold(
@@ -212,6 +213,15 @@ class DoctorPatientDetailView extends StatelessWidget {
       );
       return;
     }
+    if (item.kind == 'asesmen_pulang') {
+      await showAsesmenPulangSheet(
+        context: context,
+        authApi: authApi,
+        token: token,
+        patient: patient,
+      );
+      return;
+    }
     if (item.kind == 'visits') {
       Navigator.of(context).push(
         AppPageRoute<void>(
@@ -303,21 +313,31 @@ class _MenuItem {
   final int katarak;
 }
 
-List<_MenuSection> _menusFor(String area) {
+List<_MenuSection> _menusFor(String area, {bool hasResume = false}) {
   final historiCpptPatient = switch (area) {
     'igd' => 'Histori CPPT IGD / IRJ',
     'ranap' || 'pulang' => 'Histori CPPT Rajal',
     _ => 'Histori CPPT',
   };
 
-  return [
-    _MenuSection('Input RME', [
-      const _MenuItem(
-        title: 'E-Resep',
-        kind: 'eresep',
-        icon: Icons.medication_outlined,
+  final inputItems = <_MenuItem>[
+    const _MenuItem(
+      title: 'E-Resep',
+      kind: 'eresep',
+      icon: Icons.medication_outlined,
+    ),
+    if (area == 'pulang')
+      _MenuItem(
+        title: hasResume
+            ? 'Update Asesmen Pulang'
+            : 'Isi Asesmen Pulang',
+        kind: 'asesmen_pulang',
+        icon: Icons.assignment_outlined,
       ),
-    ]),
+  ];
+
+  return [
+    _MenuSection('Input RME', inputItems),
     _MenuSection('Histori Pasien', [
       _MenuItem(
         title: 'Histori CPPT Terintegrasi',

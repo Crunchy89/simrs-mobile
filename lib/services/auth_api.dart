@@ -204,6 +204,20 @@ class PatientCounts {
   final int active;
 }
 
+class NamedCount {
+  const NamedCount({required this.name, required this.total});
+
+  factory NamedCount.fromJson(Map<String, dynamic> json) {
+    return NamedCount(
+      name: _text(json['name']),
+      total: _count(json['total']),
+    );
+  }
+
+  final String name;
+  final int total;
+}
+
 class DoctorPatient {
   const DoctorPatient({
     required this.id,
@@ -217,6 +231,7 @@ class DoctorPatient {
     this.journal = '',
     this.reference = '',
     required this.area,
+    this.hasResume = false,
   });
 
   factory DoctorPatient.fromJson(Map<String, dynamic> json) {
@@ -232,6 +247,7 @@ class DoctorPatient {
       journal: _text(json['journalnumber']),
       reference: _text(json['referencenumber']),
       area: _text(json['area']),
+      hasResume: json['has_resume'] == true,
     );
   }
 
@@ -249,6 +265,7 @@ class DoctorPatient {
   /// for ranap — journalnumber is often a room-transfer id.
   final String reference;
   final String area;
+  final bool hasResume;
 
   /// Key used by Histori CPPT Terintegrasi / History File (matches website).
   String get visitReference =>
@@ -261,6 +278,8 @@ class DoctorPatientLoad {
     this.page = 1,
     this.limit = 20,
     this.total = 0,
+    this.jalurDaftar = const [],
+    this.caraBayar = const [],
     this.message,
   });
 
@@ -268,9 +287,117 @@ class DoctorPatientLoad {
   final int page;
   final int limit;
   final int total;
+  final List<NamedCount> jalurDaftar;
+  final List<NamedCount> caraBayar;
   final String? message;
 
   bool get hasMore => page * limit < total;
+}
+
+class AsesmenPulangData {
+  const AsesmenPulangData({
+    this.id = 0,
+    this.hasResume = false,
+    this.referenceNumber = '',
+    this.pasienId = '',
+    this.pasienName = '',
+    this.paymentMethodName = '',
+    this.poliklinikName = '',
+    this.admissionDate = '',
+    this.dokterName = '',
+    this.pasienDateOfBirth = '',
+    this.pasienAge = '',
+    this.diagnosisMasuk = '',
+    this.lastRoom = '',
+    this.dateIn = '',
+    this.dateOut = '',
+    this.namaPjb = '',
+    this.alasanRawat = '',
+    this.pemeriksaanPenunjang = '',
+    this.terapiSelamaRawat = '',
+    this.perkembanganSetelahPerawatan = '',
+    this.alergiObat = '',
+    this.kondisiWaktuKeluar = '',
+    this.pengobatanDilanjutkan = '',
+    this.tanggalKontrol = '',
+    this.diagnosisUtama = '',
+    this.diagnosisSekunder = '',
+    this.prosedur = '',
+    this.ringkasanRiwayatPenyakit = '',
+    this.hasilPemeriksaanFisik = '',
+  });
+
+  factory AsesmenPulangData.fromJson(Map<String, dynamic> json) {
+    return AsesmenPulangData(
+      id: json['id'] is num ? (json['id'] as num).toInt() : 0,
+      hasResume: json['has_resume'] == true,
+      referenceNumber: _text(json['referencenumber']),
+      pasienId: _text(json['pasienid']),
+      pasienName: _text(json['pasienname']),
+      paymentMethodName: _text(json['paymentmethodname']),
+      poliklinikName: _text(json['poliklinikname']),
+      admissionDate: _text(json['admissionDate']),
+      dokterName: _text(json['doktername']),
+      pasienDateOfBirth: _text(json['pasiendateofbirth']),
+      pasienAge: _text(json['pasienage']),
+      diagnosisMasuk: _text(json['diagnosisMasuk']),
+      lastRoom: _text(json['lastRoom']),
+      dateIn: _text(json['dateIn']),
+      dateOut: _text(json['dateOut']),
+      namaPjb: _text(json['namaPjb']),
+      alasanRawat: _text(json['alasanRawat']),
+      pemeriksaanPenunjang: _text(json['pemeriksaanPenunjang']),
+      terapiSelamaRawat: _text(json['terapiSelamaRawat']),
+      perkembanganSetelahPerawatan: _text(json['perkembanganSetelahPerawatan']),
+      alergiObat: _text(json['alergiObat']),
+      kondisiWaktuKeluar: _text(json['kondisiWaktuKeluar']),
+      pengobatanDilanjutkan: _text(json['pengobatanDilanjutkan']),
+      tanggalKontrol: _text(json['tanggalKontrol']),
+      diagnosisUtama: _text(json['diagnosisUtama']),
+      diagnosisSekunder: _text(json['diagnosisSekunder']),
+      prosedur: _text(json['prosedur']),
+      ringkasanRiwayatPenyakit: _text(json['ringkasanRiwayatPenyakit']),
+      hasilPemeriksaanFisik: _text(json['hasilPemeriksaanFisik']),
+    );
+  }
+
+  final int id;
+  final bool hasResume;
+  final String referenceNumber;
+  final String pasienId;
+  final String pasienName;
+  final String paymentMethodName;
+  final String poliklinikName;
+  final String admissionDate;
+  final String dokterName;
+  final String pasienDateOfBirth;
+  final String pasienAge;
+  final String diagnosisMasuk;
+  final String lastRoom;
+  final String dateIn;
+  final String dateOut;
+  final String namaPjb;
+  final String alasanRawat;
+  final String pemeriksaanPenunjang;
+  final String terapiSelamaRawat;
+  final String perkembanganSetelahPerawatan;
+  final String alergiObat;
+  final String kondisiWaktuKeluar;
+  final String pengobatanDilanjutkan;
+  final String tanggalKontrol;
+  final String diagnosisUtama;
+  final String diagnosisSekunder;
+  final String prosedur;
+  final String ringkasanRiwayatPenyakit;
+  final String hasilPemeriksaanFisik;
+}
+
+class AsesmenPulangResult {
+  const AsesmenPulangResult({this.data, this.message, this.success = false});
+
+  final AsesmenPulangData? data;
+  final String? message;
+  final bool success;
 }
 
 class DoctorTbak {
@@ -1531,16 +1658,115 @@ class AuthApi {
             else if (item is Map)
               DoctorPatient.fromJson(Map<String, dynamic>.from(item)),
       ];
+      List<NamedCount> parseCounts(dynamic raw) {
+        if (raw is! List) {
+          return const [];
+        }
+        return [
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              NamedCount.fromJson(item)
+            else if (item is Map)
+              NamedCount.fromJson(Map<String, dynamic>.from(item)),
+        ];
+      }
+
       return DoctorPatientLoad(
         items: items,
         page: _count(decoded['page']).clamp(1, 999999),
         limit: _count(decoded['limit']).clamp(1, 100),
         total: _count(decoded['total']),
+        jalurDaftar: parseCounts(decoded['jalur_daftar']),
+        caraBayar: parseCounts(decoded['cara_bayar']),
       );
     } on TimeoutException {
       return const DoctorPatientLoad(message: 'Could not reach the server');
     } on Object {
       return const DoctorPatientLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<AsesmenPulangResult> getAsesmenPulang(
+    String token, {
+    required String referenceNumber,
+  }) async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('$baseUrl/api/doctor/asesmen-pulang').replace(
+              queryParameters: {
+                'referencenumber': referenceNumber.trim(),
+              },
+            ),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Asesmen pulang gagal dimuat';
+        return AsesmenPulangResult(message: message);
+      }
+      final map = decoded is Map<String, dynamic>
+          ? decoded
+          : Map<String, dynamic>.from(decoded);
+      return AsesmenPulangResult(
+        success: true,
+        data: AsesmenPulangData.fromJson(map),
+      );
+    } on TimeoutException {
+      return const AsesmenPulangResult(message: 'Could not reach the server');
+    } on Object {
+      return const AsesmenPulangResult(message: 'Could not reach the server');
+    }
+  }
+
+  Future<AsesmenPulangResult> saveAsesmenPulang(
+    String token,
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/api/doctor/asesmen-pulang'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 30));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        final message = decoded is Map && decoded['pesan'] is String
+            ? decoded['pesan'] as String
+            : 'Asesmen pulang gagal disimpan';
+        return AsesmenPulangResult(message: message);
+      }
+      final map = decoded is Map<String, dynamic>
+          ? decoded
+          : Map<String, dynamic>.from(decoded);
+      final raw = map['data'];
+      AsesmenPulangData? data;
+      if (raw is Map<String, dynamic>) {
+        data = AsesmenPulangData.fromJson(raw);
+      } else if (raw is Map) {
+        data = AsesmenPulangData.fromJson(Map<String, dynamic>.from(raw));
+      }
+      return AsesmenPulangResult(
+        success: map['berhasil'] == true,
+        message: _text(map['pesan']),
+        data: data,
+      );
+    } on TimeoutException {
+      return const AsesmenPulangResult(message: 'Could not reach the server');
+    } on Object {
+      return const AsesmenPulangResult(message: 'Could not reach the server');
     }
   }
 

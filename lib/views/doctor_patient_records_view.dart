@@ -199,7 +199,10 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isFiles = widget.kind == 'files';
-    final canTbak = widget.kind == 'cppt';
+    final isCppt = widget.kind == 'cppt';
+    // TBAK / verifikasi actions only for Histori CPPT Terintegrasi (journal set).
+    // History CPPT (pasienid only) is read-only — matches website historyOnly.
+    final canActOnCppt = isCppt && widget.journal.trim().isNotEmpty;
 
     return Scaffold(
         body: AppPage(
@@ -332,53 +335,57 @@ class _DoctorPatientRecordsViewState extends State<DoctorPatientRecordsView> {
                                               style: theme.textTheme.bodyMedium,
                                             ),
                                           ],
-                                          if (canTbak) ...[
+                                          if (isCppt) ...[
                                             const SizedBox(height: 12),
                                             _CpptVerifikasiBlock(item: item),
-                                            const SizedBox(height: 12),
-                                            Wrap(
-                                              spacing: 8,
-                                              runSpacing: 8,
-                                              children: [
-                                                FilledButton.tonal(
-                                                  onPressed: () async {
-                                                    final saved =
-                                                        await showTbakSheet(
-                                                      context: context,
-                                                      authApi: widget.authApi,
-                                                      token: widget.token,
-                                                      record: item,
-                                                    );
-                                                    if (saved && mounted) {
-                                                      await _load();
-                                                    }
-                                                  },
-                                                  child: const Text('TBAK'),
-                                                ),
-                                                if (!item.verified)
-                                                  FilledButton(
-                                                    onPressed: () =>
-                                                        _verifyCppt(item),
-                                                    child: const Text(
-                                                      'Selesai Verifikasi',
-                                                    ),
-                                                  )
-                                                else
-                                                  FilledButton(
-                                                    style: FilledButton.styleFrom(
-                                                      backgroundColor:
-                                                          colorScheme.error,
-                                                      foregroundColor:
-                                                          colorScheme.onError,
-                                                    ),
-                                                    onPressed: () =>
-                                                        _unverifyCppt(item),
-                                                    child: const Text(
-                                                      'Batal Verifikasi',
-                                                    ),
+                                            if (canActOnCppt) ...[
+                                              const SizedBox(height: 12),
+                                              Wrap(
+                                                spacing: 8,
+                                                runSpacing: 8,
+                                                children: [
+                                                  FilledButton.tonal(
+                                                    onPressed: () async {
+                                                      final saved =
+                                                          await showTbakSheet(
+                                                        context: context,
+                                                        authApi: widget.authApi,
+                                                        token: widget.token,
+                                                        record: item,
+                                                      );
+                                                      if (saved && mounted) {
+                                                        await _load();
+                                                      }
+                                                    },
+                                                    child: const Text('TBAK'),
                                                   ),
-                                              ],
-                                            ),
+                                                  if (!item.verified)
+                                                    FilledButton(
+                                                      onPressed: () =>
+                                                          _verifyCppt(item),
+                                                      child: const Text(
+                                                        'Selesai Verifikasi',
+                                                      ),
+                                                    )
+                                                  else
+                                                    FilledButton(
+                                                      style: FilledButton
+                                                          .styleFrom(
+                                                        backgroundColor:
+                                                            colorScheme.error,
+                                                        foregroundColor:
+                                                            colorScheme
+                                                                .onError,
+                                                      ),
+                                                      onPressed: () =>
+                                                          _unverifyCppt(item),
+                                                      child: const Text(
+                                                        'Batal Verifikasi',
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ],
                                             if (item.tbak != null &&
                                                 !item.tbak!.isEmpty) ...[
                                               const SizedBox(height: 12),

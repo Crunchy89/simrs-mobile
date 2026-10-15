@@ -360,9 +360,9 @@ class _PatientSummary extends StatelessWidget {
             const SizedBox(height: 12),
             Row(
               children: [
-                _CountChip(label: 'IGD', value: counts.igd),
-                const SizedBox(width: 8),
                 _CountChip(label: 'Rajal', value: counts.rajal),
+                const SizedBox(width: 8),
+                _CountChip(label: 'IGD', value: counts.igd),
                 const SizedBox(width: 8),
                 _CountChip(label: 'Ranap', value: counts.ranap),
               ],
