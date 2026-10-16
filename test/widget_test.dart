@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -48,6 +49,7 @@ void main() {
   });
 
   testWidgets('Login view shows the API result', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -55,92 +57,103 @@ void main() {
     final api = AuthApi(
       baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
-        if (request.url.path == '/api/logout') {
+        if (request.url.path == '/api/v1/logout') {
           expect(request.headers['Authorization'], 'Bearer test-token');
-          return http.Response(
-            jsonEncode({'berhasil': true, 'pesan': 'Anda telah keluar'}),
-            200,
-          );
-        }
-        if (request.url.path == '/api/doctor/patients') {
-          expect(request.headers['Authorization'], 'Bearer test-token');
-          expect(request.url.queryParameters['area'], 'igd');
           return http.Response(
             jsonEncode({
-              'area': 'igd',
-              'page': 1,
-              'limit': 20,
-              'total': 1,
-              'items': [
-                {
-                  'id': 1,
-                  'patientname': 'Andi',
-                  'pasienid': 'RM001',
-                  'gender': 'L',
-                  'place': 'IGD',
-                  'payment': 'BPJS',
-                  'status': 'BARU',
-                  'at': '2026-10-13',
-                  'area': 'igd',
-                },
-              ],
+              'success': true,
+              'message': 'Anda telah keluar',
+              'data': null,
             }),
             200,
           );
         }
-        if (request.url.path == '/api/home') {
+        if (request.url.path == '/api/v1/doctor/patients') {
           expect(request.headers['Authorization'], 'Bearer test-token');
+          expect(request.url.queryParameters['area'], 'igd');
           return http.Response(
             jsonEncode({
-              'level': 110,
-              'role': 'RME DOKTER',
-              'kind': 'dpjp',
-              'firstname': 'Siti',
-              'lastname': 'Rahma',
-              'email': 'user@rsud.local',
-              'locationname': 'Poli Umum',
-              'locationcode': 'PU',
-              'modules': [],
-              'menu': [
-                {'id': 'igd', 'title': 'IGD', 'path': '/doctor/igd'},
-                {
-                  'id': 'rajal',
-                  'title': 'Rawat Jalan',
-                  'path': '/doctor/rajal',
-                },
-                {
-                  'id': 'ranap',
-                  'title': 'Rawat Inap',
-                  'path': '/doctor/ranap',
-                },
-                {
-                  'id': 'pulang',
-                  'title': 'Pasien Pulang',
-                  'path': '/doctor/pulang',
-                },
-              ],
-              'patients': {
-                'igd': 0,
-                'rajal': 2,
-                'ranap': 1,
-                'active': 3,
+              'success': true,
+              'message': 'OK',
+              'data': {
+                'area': 'igd',
+                'page': 1,
+                'limit': 20,
+                'total': 1,
+                'items': [
+                  {
+                    'id': 1,
+                    'patientname': 'Andi',
+                    'pasienid': 'RM001',
+                    'gender': 'L',
+                    'place': 'IGD',
+                    'payment': 'BPJS',
+                    'status': 'BARU',
+                    'at': '2026-10-13',
+                    'area': 'igd',
+                  },
+                ],
               },
             }),
             200,
           );
         }
-        if (request.url.path == '/api/me') {
+        if (request.url.path == '/api/v1/home') {
           expect(request.headers['Authorization'], 'Bearer test-token');
           return http.Response(
             jsonEncode({
-              'id': 7,
-              'firstname': 'Siti',
-              'lastname': 'Rahma',
-              'email': 'user@rsud.local',
-              'locationname': 'Poli Umum',
-              'locationcode': 'PU',
-              'nowa': '08123456789',
-              'level': 110,
+              'success': true,
+              'message': 'OK',
+              'data': {
+                'level': 110,
+                'role': 'RME DOKTER',
+                'kind': 'dpjp',
+                'firstname': 'Siti',
+                'lastname': 'Rahma',
+                'email': 'user@rsud.local',
+                'locationname': 'Poli Umum',
+                'locationcode': 'PU',
+                'modules': [],
+                'menu': [
+                  {'id': 'igd', 'title': 'IGD', 'path': '/doctor/igd'},
+                  {
+                    'id': 'rajal',
+                    'title': 'Rawat Jalan',
+                    'path': '/doctor/rajal',
+                  },
+                  {
+                    'id': 'ranap',
+                    'title': 'Rawat Inap',
+                    'path': '/doctor/ranap',
+                  },
+                  {
+                    'id': 'pulang',
+                    'title': 'Pasien Pulang',
+                    'path': '/doctor/pulang',
+                  },
+                ],
+                'patients': {'igd': 0, 'rajal': 2, 'ranap': 1, 'active': 3},
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/v1/me') {
+          expect(request.headers['Authorization'], 'Bearer test-token');
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'message': 'OK',
+              'data': {
+                'id': 7,
+                'firstname': 'Siti',
+                'lastname': 'Rahma',
+                'email': 'user@rsud.local',
+                'locationname': 'Poli Umum',
+                'locationcode': 'PU',
+                'nowa': '08123456789',
+                'level': 110,
+              },
             }),
             200,
           );
@@ -150,10 +163,13 @@ void main() {
         expect(body['password'], 'secret12');
         return http.Response(
           jsonEncode({
-            'berhasil': true,
-            'pesan': 'Anda Berhasil Masuk Ke Aplikasi Simrs',
-            'token': 'test-token',
-            'token_type': 'Bearer',
+            'success': true,
+            'message': 'Anda Berhasil Masuk Ke Aplikasi Simrs',
+            'data': {
+              'token': 'test-token',
+              'token_type': 'Bearer',
+              'expires_at': '2026-10-18T00:00:00Z',
+            },
           }),
           200,
         );

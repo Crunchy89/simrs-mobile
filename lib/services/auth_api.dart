@@ -111,6 +111,48 @@ class StaffProfile {
   }
 }
 
+/// API envelope: `{success, message, data}` / `{success: false, message, error, data}`.
+bool _isSuccess(Object? decoded) =>
+    decoded is Map && decoded['success'] == true;
+
+String _messageOf(Object? decoded, [String fallback = '']) {
+  if (decoded is! Map) {
+    return fallback;
+  }
+  final m = decoded['message'];
+  if (m is String && m.trim().isNotEmpty) {
+    return m.trim();
+  }
+  final e = decoded['error'];
+  if (e is String && e.trim().isNotEmpty) {
+    return e.trim();
+  }
+  return fallback;
+}
+
+Object? _dataOf(Object? decoded) => decoded is Map ? decoded['data'] : null;
+
+Map<String, dynamic>? _mapData(Object? decoded) {
+  final d = _dataOf(decoded);
+  if (d is Map<String, dynamic>) {
+    return d;
+  }
+  if (d is Map) {
+    return Map<String, dynamic>.from(d);
+  }
+  return null;
+}
+
+/// Lockout fields live in `data` (`terkunci`, `kunci`, `retry_after`);
+/// top-level is still read for safety.
+Object? _lockField(Object? decoded, String key) {
+  final fromData = _mapData(decoded)?[key];
+  if (fromData != null) {
+    return fromData;
+  }
+  return decoded is Map ? decoded[key] : null;
+}
+
 String _text(Object? value) => value is String ? value.trim() : '';
 
 String _personName(Object? value) {
@@ -239,10 +281,7 @@ class NamedCount {
   const NamedCount({required this.name, required this.total});
 
   factory NamedCount.fromJson(Map<String, dynamic> json) {
-    return NamedCount(
-      name: _text(json['name']),
-      total: _count(json['total']),
-    );
+    return NamedCount(name: _text(json['name']), total: _count(json['total']));
   }
 
   final String name;
@@ -299,8 +338,7 @@ class DoctorPatient {
   final bool hasResume;
 
   /// Key used by Histori CPPT Terintegrasi / History File (matches website).
-  String get visitReference =>
-      reference.isNotEmpty ? reference : journal;
+  String get visitReference => reference.isNotEmpty ? reference : journal;
 }
 
 class DoctorPatientLoad {
@@ -531,11 +569,7 @@ class DoctorRecord {
 }
 
 class DoctorRecordLoad {
-  const DoctorRecordLoad({
-    this.items = const [],
-    this.kind = '',
-    this.message,
-  });
+  const DoctorRecordLoad({this.items = const [], this.kind = '', this.message});
 
   final List<DoctorRecord> items;
   final String kind;
@@ -696,11 +730,7 @@ class HasilLpkRow {
 }
 
 class HasilLpkLoad {
-  const HasilLpkLoad({
-    this.items = const [],
-    this.order = '',
-    this.message,
-  });
+  const HasilLpkLoad({this.items = const [], this.order = '', this.message});
 
   final List<HasilLpkRow> items;
   final String order;
@@ -1031,7 +1061,8 @@ class EresepSession {
   final String status;
   final String? message;
 
-  bool get canEdit => status.trim().toLowerCase().isEmpty ||
+  bool get canEdit =>
+      status.trim().toLowerCase().isEmpty ||
       status.trim().toLowerCase() == 'pending';
 }
 
@@ -1340,25 +1371,25 @@ class AuthApi {
       } on Object {
         decoded = null;
       }
-      final message = decoded is Map && decoded['pesan'] is String
-          ? decoded['pesan'] as String
-          : (response.statusCode == 0
-                ? 'Could not reach the server'
-                : 'Login failed');
-      final success =
-          response.statusCode == 200 &&
-          decoded is Map &&
-          decoded['berhasil'] == true;
-      final userJson = decoded is Map ? decoded['user'] : null;
-      final token = decoded is Map && decoded['token'] is String
-          ? decoded['token'] as String
+      final message = _messageOf(
+        decoded,
+        (response.statusCode == 0
+            ? 'Could not reach the server'
+            : 'Login failed'),
+      );
+      final success = response.statusCode == 200 && _isSuccess(decoded);
+      final data = _mapData(decoded);
+      final userJson = data?['user'];
+      final token = data != null && data['token'] is String
+          ? data['token'] as String
           : null;
       final retryAfter = _loginRetryAfter(response, decoded);
-      final terkunci = decoded is Map && decoded['terkunci'] == true;
+      final terkunci = _lockField(decoded, 'terkunci') == true;
       final rateLimited = response.statusCode == 429 || terkunci;
-      final kunci = decoded is Map ? _text(decoded['kunci']).toLowerCase() : '';
+      final kunci = _text(_lockField(decoded, 'kunci')).toLowerCase();
       // Credential lock from LoginGuard; IP flood limiter uses kunci=rate.
-      final credentialLock = rateLimited &&
+      final credentialLock =
+          rateLimited &&
           (kunci == 'login' ||
               (kunci.isEmpty &&
                   message.toLowerCase().contains('percobaan gagal')));
@@ -1408,14 +1439,12 @@ class AuthApi {
           .timeout(apiRequestTimeout);
 
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Could not load profile';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Could not load profile');
         return ProfileLoad(message: message);
       }
 
-      return ProfileLoad(profile: _profileFrom(decoded));
+      return ProfileLoad(profile: _profileFrom(_mapData(decoded)));
     } on TimeoutException {
       return const ProfileLoad(message: 'Could not reach the server');
     } on Object {
@@ -1436,16 +1465,13 @@ class AuthApi {
           .timeout(apiRequestTimeout);
 
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Could not load the dashboard';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Could not load the dashboard');
         return HomeLoad(message: message);
       }
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
 
-      final json = decoded is Map<String, dynamic>
-          ? decoded
-          : Map<String, dynamic>.from(decoded);
+      final json = data;
       return HomeLoad(home: HomeScreen.fromJson(json));
     } on TimeoutException {
       return const HomeLoad(message: 'Could not reach the server');
@@ -1459,31 +1485,23 @@ class AuthApi {
     List<int> bytes,
     String filename,
   ) async {
-    final request = http.MultipartRequest(
-      'POST',
-      apiUri(baseUrl, '/me/foto'),
-    );
+    final request = http.MultipartRequest('POST', apiUri(baseUrl, '/me/foto'));
     request.headers['Authorization'] = 'Bearer $token';
     request.files.add(
       http.MultipartFile.fromBytes('file', bytes, filename: filename),
     );
     try {
-      final streamed = await _client
-          .send(request)
-          .timeout(apiRequestTimeout);
+      final streamed = await _client.send(request).timeout(apiRequestTimeout);
       final response = await http.Response.fromStream(streamed);
       final decoded = jsonDecode(response.body);
-      final foto = decoded is Map ? decoded['foto'] : null;
+      final foto = _mapData(decoded)?['foto'];
       if (response.statusCode == 200 &&
-          decoded is Map &&
-          decoded['berhasil'] == true &&
+          _isSuccess(decoded) &&
           foto is String &&
           foto.isNotEmpty) {
         return PhotoUpload(foto: foto);
       }
-      final message = decoded is Map && decoded['pesan'] is String
-          ? decoded['pesan'] as String
-          : 'Foto gagal diupload';
+      final message = _messageOf(decoded, 'Foto gagal diupload');
       return PhotoUpload(message: message);
     } on TimeoutException {
       return const PhotoUpload(message: 'Could not reach the server');
@@ -1505,13 +1523,8 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      final message = decoded is Map && decoded['pesan'] is String
-          ? decoded['pesan'] as String
-          : 'Reset email gagal dikirim';
-      final success =
-          response.statusCode == 200 &&
-          decoded is Map &&
-          decoded['berhasil'] == true;
+      final message = _messageOf(decoded, 'Reset email gagal dikirim');
+      final success = response.statusCode == 200 && _isSuccess(decoded);
       return PasswordChange(success: success, message: message);
     } on TimeoutException {
       return const PasswordChange(
@@ -1550,13 +1563,8 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      final text = decoded is Map && decoded['pesan'] is String
-          ? decoded['pesan'] as String
-          : 'Pesan gagal dikirim';
-      final success =
-          response.statusCode == 200 &&
-          decoded is Map &&
-          decoded['berhasil'] == true;
+      final text = _messageOf(decoded, 'Pesan gagal dikirim');
+      final success = response.statusCode == 200 && _isSuccess(decoded);
       return PasswordChange(success: success, message: text);
     } on TimeoutException {
       return const PasswordChange(
@@ -1592,13 +1600,8 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      final message = decoded is Map && decoded['pesan'] is String
-          ? decoded['pesan'] as String
-          : 'Password gagal diubah';
-      final success =
-          response.statusCode == 200 &&
-          decoded is Map &&
-          decoded['berhasil'] == true;
+      final message = _messageOf(decoded, 'Password gagal diubah');
+      final success = response.statusCode == 200 && _isSuccess(decoded);
       return PasswordChange(success: success, message: message);
     } on TimeoutException {
       return const PasswordChange(
@@ -1638,13 +1641,8 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      final message = decoded is Map && decoded['pesan'] is String
-          ? decoded['pesan'] as String
-          : 'Data gagal diubah';
-      final success =
-          response.statusCode == 200 &&
-          decoded is Map &&
-          decoded['berhasil'] == true;
+      final message = _messageOf(decoded, 'Data gagal diubah');
+      final success = response.statusCode == 200 && _isSuccess(decoded);
       return PasswordChange(success: success, message: message);
     } on TimeoutException {
       return const PasswordChange(
@@ -1671,10 +1669,11 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
         return const [];
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       if (raw is! List) {
         return const [];
       }
@@ -1719,13 +1718,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Pasien gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Pasien gagal dimuat');
         return DoctorPatientLoad(message: message);
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       final items = <DoctorPatient>[
         if (raw is List)
           for (final item in raw)
@@ -1747,17 +1745,17 @@ class AuthApi {
         ];
       }
 
-      final jalurMasuk = parseCounts(decoded['jalur_masuk']);
+      final jalurMasuk = parseCounts(data['jalur_masuk']);
       return DoctorPatientLoad(
         items: items,
-        page: _count(decoded['page']).clamp(1, 999999),
-        limit: _count(decoded['limit']).clamp(1, 100),
-        total: _count(decoded['total']),
+        page: _count(data['page']).clamp(1, 999999),
+        limit: _count(data['limit']).clamp(1, 100),
+        total: _count(data['total']),
         jalurMasuk: jalurMasuk.isNotEmpty
             ? jalurMasuk
-            : parseCounts(decoded['jalur_daftar']),
-        caraBayar: parseCounts(decoded['cara_bayar']),
-        ruangan: parseCounts(decoded['ruangan']),
+            : parseCounts(data['jalur_daftar']),
+        caraBayar: parseCounts(data['cara_bayar']),
+        ruangan: parseCounts(data['ruangan']),
       );
     } on TimeoutException {
       return const DoctorPatientLoad(message: 'Could not reach the server');
@@ -1785,13 +1783,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Notifikasi gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Notifikasi gagal dimuat');
         return DoctorPatientLoad(message: message);
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       final items = <DoctorPatient>[
         if (raw is List)
           for (final item in raw)
@@ -1802,9 +1799,9 @@ class AuthApi {
       ];
       return DoctorPatientLoad(
         items: items,
-        page: _count(decoded['page']).clamp(1, 999999),
-        limit: _count(decoded['limit']).clamp(1, 100),
-        total: _count(decoded['total']),
+        page: _count(data['page']).clamp(1, 999999),
+        limit: _count(data['limit']).clamp(1, 100),
+        total: _count(data['total']),
       );
     } on TimeoutException {
       return const DoctorPatientLoad(message: 'Could not reach the server');
@@ -1821,9 +1818,7 @@ class AuthApi {
       final response = await _client
           .get(
             apiUri(baseUrl, '/doctor/asesmen-pulang').replace(
-              queryParameters: {
-                'referencenumber': referenceNumber.trim(),
-              },
+              queryParameters: {'referencenumber': referenceNumber.trim()},
             ),
             headers: {
               'Accept': 'application/json',
@@ -1832,15 +1827,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Asesmen pulang gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Asesmen pulang gagal dimuat');
         return AsesmenPulangResult(message: message);
       }
-      final map = decoded is Map<String, dynamic>
-          ? decoded
-          : Map<String, dynamic>.from(decoded);
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final map = data;
       return AsesmenPulangResult(
         success: true,
         data: AsesmenPulangData.fromJson(map),
@@ -1869,16 +1861,13 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Asesmen pulang gagal disimpan';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Asesmen pulang gagal disimpan');
         return AsesmenPulangResult(message: message);
       }
-      final map = decoded is Map<String, dynamic>
-          ? decoded
-          : Map<String, dynamic>.from(decoded);
-      final raw = map['data'];
+      final payload = _mapData(decoded);
+      // Accept both `data: {...}` and a legacy nested `data: {data: {...}}`.
+      final raw = payload?['data'] ?? payload;
       AsesmenPulangData? data;
       if (raw is Map<String, dynamic>) {
         data = AsesmenPulangData.fromJson(raw);
@@ -1886,8 +1875,8 @@ class AuthApi {
         data = AsesmenPulangData.fromJson(Map<String, dynamic>.from(raw));
       }
       return AsesmenPulangResult(
-        success: map['berhasil'] == true,
-        message: _text(map['pesan']),
+        success: true,
+        message: _messageOf(decoded),
         data: data,
       );
     } on TimeoutException {
@@ -1897,16 +1886,14 @@ class AuthApi {
     }
   }
 
-  Future<HasilRadLoad> hasilRad(
-    String token, {
-    required String id,
-  }) async {
+  Future<HasilRadLoad> hasilRad(String token, {required String id}) async {
     try {
       final response = await _client
           .get(
-            apiUri(baseUrl, '/doctor/hasil-rad').replace(
-              queryParameters: {'id': id.trim()},
-            ),
+            apiUri(
+              baseUrl,
+              '/doctor/hasil-rad',
+            ).replace(queryParameters: {'id': id.trim()}),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -1914,15 +1901,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Hasil radiologi gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Hasil radiologi gagal dimuat');
         return HasilRadLoad(message: message);
       }
-      return HasilRadLoad(
-        data: HasilRadData.fromJson(Map<String, dynamic>.from(decoded)),
-      );
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      return HasilRadLoad(data: HasilRadData.fromJson(data));
     } on TimeoutException {
       return const HasilRadLoad(message: 'Could not reach the server');
     } on Object {
@@ -1930,16 +1914,14 @@ class AuthApi {
     }
   }
 
-  Future<HasilLpkLoad> hasilLpk(
-    String token, {
-    required String order,
-  }) async {
+  Future<HasilLpkLoad> hasilLpk(String token, {required String order}) async {
     try {
       final response = await _client
           .get(
-            apiUri(baseUrl, '/doctor/hasil-lpk').replace(
-              queryParameters: {'order': order.trim()},
-            ),
+            apiUri(
+              baseUrl,
+              '/doctor/hasil-lpk',
+            ).replace(queryParameters: {'order': order.trim()}),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -1947,13 +1929,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Hasil laboratorium gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Hasil laboratorium gagal dimuat');
         return HasilLpkLoad(message: message);
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       final items = <HasilLpkRow>[
         if (raw is List)
           for (final item in raw)
@@ -1962,10 +1943,7 @@ class AuthApi {
             else if (item is Map)
               HasilLpkRow.fromJson(Map<String, dynamic>.from(item)),
       ];
-      return HasilLpkLoad(
-        items: items,
-        order: _text(decoded['order']),
-      );
+      return HasilLpkLoad(items: items, order: _text(data['order']));
     } on TimeoutException {
       return const HasilLpkLoad(message: 'Could not reach the server');
     } on Object {
@@ -1980,9 +1958,10 @@ class AuthApi {
     try {
       final response = await _client
           .get(
-            apiUri(baseUrl, '/doctor/histori-pelayanan').replace(
-              queryParameters: {'pasienid': patientId.trim()},
-            ),
+            apiUri(
+              baseUrl,
+              '/doctor/histori-pelayanan',
+            ).replace(queryParameters: {'pasienid': patientId.trim()}),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -1990,13 +1969,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Histori pelayanan gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Histori pelayanan gagal dimuat');
         return HistoriPelayananLoad(message: message);
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       final items = <HistoriVisit>[
         if (raw is List)
           for (final item in raw)
@@ -2007,7 +1985,7 @@ class AuthApi {
       ];
       return HistoriPelayananLoad(
         items: items,
-        pasienId: _text(decoded['pasienid']),
+        pasienId: _text(data['pasienid']),
       );
     } on TimeoutException {
       return const HistoriPelayananLoad(message: 'Could not reach the server');
@@ -2040,13 +2018,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Data gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Data gagal dimuat');
         return DoctorRecordLoad(message: message);
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       final items = <DoctorRecord>[
         if (raw is List)
           for (final item in raw)
@@ -2055,7 +2032,7 @@ class AuthApi {
             else if (item is Map)
               DoctorRecord.fromJson(Map<String, dynamic>.from(item)),
       ];
-      return DoctorRecordLoad(items: items, kind: _text(decoded['kind']));
+      return DoctorRecordLoad(items: items, kind: _text(data['kind']));
     } on TimeoutException {
       return const DoctorRecordLoad(message: 'Could not reach the server');
     } on Object {
@@ -2064,7 +2041,7 @@ class AuthApi {
   }
 
   Future<({List<String> items, String defaultPenerima, String? message})>
-      tbakStaff(String token) async {
+  tbakStaff(String token) async {
     try {
       final response = await _client
           .get(
@@ -2076,13 +2053,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Daftar staf gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Daftar staf gagal dimuat');
         return (items: const <String>[], defaultPenerima: '', message: message);
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       final items = <String>[
         if (raw is List)
           for (final item in raw)
@@ -2090,7 +2066,7 @@ class AuthApi {
       ];
       return (
         items: items,
-        defaultPenerima: _text(decoded['default_penerima']),
+        defaultPenerima: _text(data['default_penerima']),
         message: null,
       );
     } on TimeoutException {
@@ -2135,17 +2111,13 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Gagal simpan TBAK';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Gagal simpan TBAK');
         return (success: false, message: message);
       }
       return (
         success: true,
-        message: _text(decoded['pesan']).isEmpty
-            ? 'Berhasil simpan data'
-            : _text(decoded['pesan']),
+        message: _messageOf(decoded, 'Berhasil simpan data'),
       );
     } on TimeoutException {
       return (success: false, message: 'Could not reach the server');
@@ -2200,18 +2172,11 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : fallbackError;
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, fallbackError);
         return (success: false, message: message);
       }
-      return (
-        success: true,
-        message: _text(decoded['pesan']).isEmpty
-            ? fallbackSuccess
-            : _text(decoded['pesan']),
-      );
+      return (success: true, message: _messageOf(decoded, fallbackSuccess));
     } on TimeoutException {
       return (success: false, message: 'Could not reach the server');
     } on Exception {
@@ -2224,9 +2189,10 @@ class AuthApi {
     required String referenceNumber,
   }) async {
     try {
-      final uri = apiUri(baseUrl, '/doctor/clip/availability').replace(
-        queryParameters: {'referencenumber': referenceNumber},
-      );
+      final uri = apiUri(
+        baseUrl,
+        '/doctor/clip/availability',
+      ).replace(queryParameters: {'referencenumber': referenceNumber});
       final response = await _client
           .get(
             uri,
@@ -2237,13 +2203,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Cek data penunjang gagal';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Cek data penunjang gagal');
         return ClipAvailability(message: message);
       }
-      return ClipAvailability.fromJson(Map<String, dynamic>.from(decoded));
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      return ClipAvailability.fromJson(data);
     } on TimeoutException {
       return const ClipAvailability(message: 'Could not reach the server');
     } on Exception {
@@ -2256,9 +2221,10 @@ class AuthApi {
     required String referenceNumber,
   }) async {
     try {
-      final uri = apiUri(baseUrl, '/doctor/clip/radiologi').replace(
-        queryParameters: {'referencenumber': referenceNumber},
-      );
+      final uri = apiUri(
+        baseUrl,
+        '/doctor/clip/radiologi',
+      ).replace(queryParameters: {'referencenumber': referenceNumber});
       final response = await _client
           .get(
             uri,
@@ -2269,13 +2235,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Data radiologi gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Data radiologi gagal dimuat');
         return ClipRadLoad(message: message);
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       final items = <ClipRadItem>[
         if (raw is List)
           for (final item in raw)
@@ -2321,9 +2286,10 @@ class AuthApi {
     required String referenceNumber,
   }) async {
     try {
-      final uri = apiUri(baseUrl, '/doctor/clip/patologi-anatomi').replace(
-        queryParameters: {'referencenumber': referenceNumber},
-      );
+      final uri = apiUri(
+        baseUrl,
+        '/doctor/clip/patologi-anatomi',
+      ).replace(queryParameters: {'referencenumber': referenceNumber});
       final response = await _client
           .get(
             uri,
@@ -2334,13 +2300,15 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Data Patologi Anatomi gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(
+          decoded,
+          'Data Patologi Anatomi gagal dimuat',
+        );
         return ClipRadLoad(message: message);
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       final items = <ClipRadItem>[
         if (raw is List)
           for (final item in raw)
@@ -2364,9 +2332,7 @@ class AuthApi {
     required String fallbackError,
   }) async {
     try {
-      final uri = apiUri(baseUrl, path, {
-        'referencenumber': referenceNumber,
-      });
+      final uri = apiUri(baseUrl, path, {'referencenumber': referenceNumber});
       final response = await _client
           .get(
             uri,
@@ -2377,13 +2343,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : fallbackError;
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, fallbackError);
         return ClipLpkLoad(message: message);
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       final items = <ClipLpkOrder>[
         if (raw is List)
           for (final item in raw)
@@ -2407,10 +2372,7 @@ class AuthApi {
   }) async {
     try {
       final uri = apiUri(baseUrl, '/doctor/tindakan/session').replace(
-        queryParameters: {
-          'area': area,
-          'referencenumber': referenceNumber,
-        },
+        queryParameters: {'area': area, 'referencenumber': referenceNumber},
       );
       final response = await _client
           .get(
@@ -2422,13 +2384,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Gagal membuka form tindakan';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Gagal membuka form tindakan');
         return TindakanSession(message: message);
       }
-      return TindakanSession.fromJson(Map<String, dynamic>.from(decoded));
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      return TindakanSession.fromJson(data);
     } on TimeoutException {
       return const TindakanSession(message: 'Could not reach the server');
     } on Exception {
@@ -2460,10 +2421,11 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
         return const [];
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       return [
         if (raw is List)
           for (final item in raw)
@@ -2494,17 +2456,13 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Gagal simpan tindakan';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Gagal simpan tindakan');
         return (success: false, message: message);
       }
       return (
         success: true,
-        message: _text(decoded['pesan']).isEmpty
-            ? 'Detail Tindakan Berhasil Ditambahkan'
-            : _text(decoded['pesan']),
+        message: _messageOf(decoded, 'Detail Tindakan Berhasil Ditambahkan'),
       );
     } on TimeoutException {
       return (success: false, message: 'Could not reach the server');
@@ -2520,10 +2478,7 @@ class AuthApi {
   }) async {
     try {
       final uri = apiUri(baseUrl, '/doctor/tindakan').replace(
-        queryParameters: {
-          'area': area,
-          'referencenumber': referenceNumber,
-        },
+        queryParameters: {'area': area, 'referencenumber': referenceNumber},
       );
       final response = await _client
           .get(
@@ -2535,10 +2490,11 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
         return const [];
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       return [
         if (raw is List)
           for (final item in raw)
@@ -2559,10 +2515,7 @@ class AuthApi {
   }) async {
     try {
       final uri = apiUri(baseUrl, '/doctor/eresep/session').replace(
-        queryParameters: {
-          'area': area,
-          'referencenumber': referenceNumber,
-        },
+        queryParameters: {'area': area, 'referencenumber': referenceNumber},
       );
       final response = await _client
           .get(
@@ -2574,13 +2527,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Gagal membuka e-resep';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Gagal membuka e-resep');
         return EresepSession(message: message);
       }
-      return EresepSession.fromJson(Map<String, dynamic>.from(decoded));
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      return EresepSession.fromJson(data);
     } on TimeoutException {
       return const EresepSession(message: 'Could not reach the server');
     } on Exception {
@@ -2610,10 +2562,11 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
         return const [];
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       return [
         if (raw is List)
           for (final item in raw)
@@ -2644,17 +2597,13 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Gagal simpan obat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Gagal simpan obat');
         return (success: false, message: message);
       }
       return (
         success: true,
-        message: _text(decoded['pesan']).isEmpty
-            ? 'Detail obat telah disimpan'
-            : _text(decoded['pesan']),
+        message: _messageOf(decoded, 'Detail obat telah disimpan'),
       );
     } on TimeoutException {
       return (success: false, message: 'Could not reach the server');
@@ -2680,17 +2629,13 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Gagal ubah obat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Gagal ubah obat');
         return (success: false, message: message);
       }
       return (
         success: true,
-        message: _text(decoded['pesan']).isEmpty
-            ? 'Detail obat telah diubah'
-            : _text(decoded['pesan']),
+        message: _messageOf(decoded, 'Detail obat telah diubah'),
       );
     } on TimeoutException {
       return (success: false, message: 'Could not reach the server');
@@ -2714,17 +2659,13 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Gagal hapus obat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Gagal hapus obat');
         return (success: false, message: message);
       }
       return (
         success: true,
-        message: _text(decoded['pesan']).isEmpty
-            ? 'Detail obat telah dihapus'
-            : _text(decoded['pesan']),
+        message: _messageOf(decoded, 'Detail obat telah dihapus'),
       );
     } on TimeoutException {
       return (success: false, message: 'Could not reach the server');
@@ -2755,10 +2696,11 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
         return const [];
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       return [
         if (raw is List)
           for (final item in raw)
@@ -2784,13 +2726,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Tempat tidur gagal dimuat';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Tempat tidur gagal dimuat');
         return BedLoad(message: message);
       }
-      final raw = decoded['rooms'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['rooms'];
       final rooms = <BedRoom>[
         if (raw is List)
           for (final item in raw)
@@ -2827,13 +2768,12 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || decoded is! Map) {
-        final message = decoded is Map && decoded['pesan'] is String
-            ? decoded['pesan'] as String
-            : 'Could not load history';
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Could not load history');
         return HistoryLoad(message: message);
       }
-      final raw = decoded['items'];
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
       final items = <HistoryEntry>[
         if (raw is List)
           for (final item in raw)
@@ -2873,13 +2813,8 @@ class AuthApi {
           )
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
-      final message = decoded is Map && decoded['pesan'] is String
-          ? decoded['pesan'] as String
-          : 'Password gagal diubah';
-      final success =
-          response.statusCode == 200 &&
-          decoded is Map &&
-          decoded['berhasil'] == true;
+      final message = _messageOf(decoded, 'Password gagal diubah');
+      final success = response.statusCode == 200 && _isSuccess(decoded);
       return PasswordChange(success: success, message: message);
     } on TimeoutException {
       return const PasswordChange(
@@ -2912,11 +2847,9 @@ class AuthApi {
 }
 
 Duration? _loginRetryAfter(http.Response response, Object? decoded) {
-  if (decoded is Map) {
-    final seconds = decoded['retry_after'];
-    if (seconds is num && seconds > 0) {
-      return Duration(seconds: seconds.round());
-    }
+  final seconds = _lockField(decoded, 'retry_after');
+  if (seconds is num && seconds > 0) {
+    return Duration(seconds: seconds.round());
   }
   final header = response.headers['retry-after'];
   final fromHeader = int.tryParse(header ?? '');

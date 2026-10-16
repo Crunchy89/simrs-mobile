@@ -28,7 +28,11 @@ void main() {
         expect(request.method, 'POST');
         expect(request.url.toString(), 'http://localhost:4444/api/v1/login');
         return http.Response(
-          jsonEncode({'berhasil': false, 'pesan': 'Email atau Password salah'}),
+          jsonEncode({
+            'success': false,
+            'message': 'Email atau Password salah',
+            'error': 'invalid_credentials',
+          }),
           401,
         );
       }),
@@ -52,14 +56,18 @@ void main() {
         expect(request.headers['Authorization'], 'Bearer test-token');
         return http.Response(
           jsonEncode({
-            'id': 7,
-            'firstname': 'Siti',
-            'lastname': 'Rahma',
-            'email': 'user@rsud.local',
-            'level': 2,
-            'locationname': 'Poli Umum',
-            'locationcode': 'PU',
-            'nowa': '08123456789',
+            'success': true,
+            'message': 'OK',
+            'data': {
+              'id': 7,
+              'firstname': 'Siti',
+              'lastname': 'Rahma',
+              'email': 'user@rsud.local',
+              'level': 2,
+              'locationname': 'Poli Umum',
+              'locationcode': 'PU',
+              'nowa': '08123456789',
+            },
           }),
           200,
         );
@@ -94,14 +102,21 @@ void main() {
     final api = AuthApi(
       baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
-        expect(request.url.toString(), 'http://localhost:4444/api/v1/me/password');
+        expect(
+          request.url.toString(),
+          'http://localhost:4444/api/v1/me/password',
+        );
         expect(request.headers['Authorization'], 'Bearer test-token');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['old_password'], 'secret0');
         expect(body['password'], 'secret12');
         expect(body['password_confirm'], 'secret12');
         return http.Response(
-          jsonEncode({'berhasil': true, 'pesan': 'Data Berhasil Diubah'}),
+          jsonEncode({
+            'success': true,
+            'message': 'Data Berhasil Diubah',
+            'data': null,
+          }),
           200,
         );
       }),
@@ -121,7 +136,10 @@ void main() {
     final api = AuthApi(
       baseUrl: 'http://localhost:4444',
       client: MockClient((request) async {
-        expect(request.url.toString(), 'http://localhost:4444/api/v1/me/profile');
+        expect(
+          request.url.toString(),
+          'http://localhost:4444/api/v1/me/profile',
+        );
         expect(request.headers['Authorization'], 'Bearer test-token');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['firstname'], 'Siti');
@@ -129,7 +147,11 @@ void main() {
         expect(body['password'], '');
         expect(body['password_confirm'], '');
         return http.Response(
-          jsonEncode({'berhasil': true, 'pesan': 'Data Berhasil Diubah'}),
+          jsonEncode({
+            'success': true,
+            'message': 'Data Berhasil Diubah',
+            'data': null,
+          }),
           200,
         );
       }),
@@ -161,8 +183,9 @@ void main() {
         expect(body.containsKey('reset_url'), isFalse);
         return http.Response(
           jsonEncode({
-            'berhasil': true,
-            'pesan': 'Jika email terdaftar, tautan reset telah dikirim.',
+            'success': true,
+            'message': 'Jika email terdaftar, tautan reset telah dikirim.',
+            'data': null,
           }),
           200,
         );
