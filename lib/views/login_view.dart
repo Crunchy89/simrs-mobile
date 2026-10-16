@@ -116,7 +116,7 @@ class _LoginViewState extends State<LoginView> {
     if (gate == null || _isLoading) {
       return;
     }
-    final confirmed = await gate.confirm(reason: 'Sign in to SIMRS');
+    final confirmed = await gate.confirm(reason: 'Sign in to SimCare');
     if (!mounted) {
       return;
     }
@@ -511,7 +511,7 @@ class _LoginHeader extends StatelessWidget {
         ),
         const SizedBox(height: 22),
         Text(
-          'SIMRS Praya',
+          'SimCare',
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w700,

@@ -1,6 +1,6 @@
 {
-    "name": "SIMRS Praya",
-    "short_name": "SIMRS Praya",
+    "name": "SimCare",
+    "short_name": "SimCare",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

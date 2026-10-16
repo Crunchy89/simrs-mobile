@@ -87,7 +87,7 @@ class BiometricUnlock {
     return DeviceSignIn.password;
   }
 
-  Future<UnlockResult> confirm({String reason = 'Sign in to SIMRS'}) async {
+  Future<UnlockResult> confirm({String reason = 'Sign in to SimCare'}) async {
     final method = await enrolledSignIn();
     if (method == DeviceSignIn.password) {
       await openFingerprintSettings();

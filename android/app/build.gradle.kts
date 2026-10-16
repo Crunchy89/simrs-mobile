@@ -24,7 +24,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "id.go.ntb.rsudpraya.simrs"
+        // Personal reverse-DNS (avoid id.go.* so store review does not treat this as a gov app).
+        applicationId = "com.ferdy.simcare"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

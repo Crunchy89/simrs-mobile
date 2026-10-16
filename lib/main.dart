@@ -121,7 +121,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       // Rebuild the navigator when auth changes so a pushed Profile (or
       // other) route cannot sit on top of Login after sign-out.
       key: ValueKey<String>(_token == null ? 'logged-out' : 'logged-in'),
-      title: 'SIMRS Praya',
+      title: 'SimCare',
       // Tap outside any field / dismiss keyboard → clear focus app-wide.
       builder: (context, child) {
         return GestureDetector(
