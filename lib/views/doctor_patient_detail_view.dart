@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/widgets/app_page_route.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
-import 'package:simrs_mobile/views/doctor_asesmen_pulang_sheet.dart';
+import 'package:simrs_mobile/views/doctor_asesmen_pulang_view.dart';
 import 'package:simrs_mobile/views/doctor_histori_pelayanan_view.dart';
 import 'package:simrs_mobile/views/doctor_patient_records_view.dart';
-import 'package:simrs_mobile/views/doctor_eresep_sheet.dart';
+import 'package:simrs_mobile/views/doctor_eresep_view.dart';
 import 'package:simrs_mobile/widgets/app_page.dart';
 import 'package:simrs_mobile/widgets/ios_back_button.dart';
 
@@ -205,20 +205,26 @@ class DoctorPatientDetailView extends StatelessWidget {
 
   Future<void> _open(BuildContext context, _MenuItem item) async {
     if (item.kind == 'eresep') {
-      await showEresepSheet(
-        context: context,
-        authApi: authApi,
-        token: token,
-        patient: patient,
+      await Navigator.of(context).push<void>(
+        AppPageRoute<void>(
+          builder: (_) => DoctorEresepView(
+            authApi: authApi,
+            token: token,
+            patient: patient,
+          ),
+        ),
       );
       return;
     }
     if (item.kind == 'asesmen_pulang') {
-      await showAsesmenPulangSheet(
-        context: context,
-        authApi: authApi,
-        token: token,
-        patient: patient,
+      await Navigator.of(context).push<bool>(
+        AppPageRoute<bool>(
+          builder: (_) => DoctorAsesmenPulangView(
+            authApi: authApi,
+            token: token,
+            patient: patient,
+          ),
+        ),
       );
       return;
     }

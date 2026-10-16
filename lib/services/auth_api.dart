@@ -743,6 +743,7 @@ class ClipAvailability {
     this.labPk = false,
     this.labMik = false,
     this.patologiAnatomi = false,
+    this.endoskopi = false,
     this.message,
   });
 
@@ -752,6 +753,7 @@ class ClipAvailability {
       labPk: json['lab_pk'] == true,
       labMik: json['lab_mik'] == true,
       patologiAnatomi: json['patologi_anatomi'] == true,
+      endoskopi: json['endoskopi'] == true,
     );
   }
 
@@ -759,9 +761,11 @@ class ClipAvailability {
   final bool labPk;
   final bool labMik;
   final bool patologiAnatomi;
+  final bool endoskopi;
   final String? message;
 
-  bool get any => radiologi || labPk || labMik || patologiAnatomi;
+  bool get any =>
+      radiologi || labPk || labMik || patologiAnatomi || endoskopi;
 }
 
 class ClipRadItem {
@@ -876,6 +880,90 @@ class ClipLpkLoad {
   const ClipLpkLoad({this.items = const [], this.message});
 
   final List<ClipLpkOrder> items;
+  final String? message;
+}
+
+class ClipTextItem {
+  const ClipTextItem({required this.id, this.at = '', this.text = ''});
+
+  factory ClipTextItem.fromJson(Map<String, dynamic> json) {
+    return ClipTextItem(
+      id: json['id'] is num ? (json['id'] as num).toInt() : 0,
+      at: _text(json['at']),
+      text: _text(json['text']),
+    );
+  }
+
+  final int id;
+  final String at;
+  final String text;
+}
+
+class ClipTextLoad {
+  const ClipTextLoad({this.items = const [], this.message});
+
+  final List<ClipTextItem> items;
+  final String? message;
+}
+
+class ClipFarmakologisLine {
+  const ClipFarmakologisLine({
+    required this.id,
+    this.name = '',
+    this.clip = '',
+  });
+
+  factory ClipFarmakologisLine.fromJson(Map<String, dynamic> json) {
+    return ClipFarmakologisLine(
+      id: json['id'] is num ? (json['id'] as num).toInt() : 0,
+      name: _text(json['name']),
+      clip: _text(json['clip']),
+    );
+  }
+
+  final int id;
+  final String name;
+  final String clip;
+}
+
+class ClipFarmakologisOrder {
+  const ClipFarmakologisOrder({
+    this.journal = '',
+    this.at = '',
+    this.room = '',
+    this.doctor = '',
+    this.lines = const [],
+  });
+
+  factory ClipFarmakologisOrder.fromJson(Map<String, dynamic> json) {
+    final raw = json['lines'];
+    return ClipFarmakologisOrder(
+      journal: _text(json['journalnumber']),
+      at: _text(json['at']),
+      room: _text(json['room']),
+      doctor: _text(json['dokter']),
+      lines: [
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              ClipFarmakologisLine.fromJson(item)
+            else if (item is Map)
+              ClipFarmakologisLine.fromJson(Map<String, dynamic>.from(item)),
+      ],
+    );
+  }
+
+  final String journal;
+  final String at;
+  final String room;
+  final String doctor;
+  final List<ClipFarmakologisLine> lines;
+}
+
+class ClipFarmakologisLoad {
+  const ClipFarmakologisLoad({this.items = const [], this.message});
+
+  final List<ClipFarmakologisOrder> items;
   final String? message;
 }
 
@@ -2219,42 +2307,13 @@ class AuthApi {
   Future<ClipRadLoad> clipRadiologi(
     String token, {
     required String referenceNumber,
-  }) async {
-    try {
-      final uri = apiUri(
-        baseUrl,
-        '/doctor/clip/radiologi',
-      ).replace(queryParameters: {'referencenumber': referenceNumber});
-      final response = await _client
-          .get(
-            uri,
-            headers: {
-              'Accept': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(apiRequestTimeout);
-      final decoded = jsonDecode(response.body);
-      if (response.statusCode != 200 || !_isSuccess(decoded)) {
-        final message = _messageOf(decoded, 'Data radiologi gagal dimuat');
-        return ClipRadLoad(message: message);
-      }
-      final data = _mapData(decoded) ?? const <String, dynamic>{};
-      final raw = data['items'];
-      final items = <ClipRadItem>[
-        if (raw is List)
-          for (final item in raw)
-            if (item is Map<String, dynamic>)
-              ClipRadItem.fromJson(item)
-            else if (item is Map)
-              ClipRadItem.fromJson(Map<String, dynamic>.from(item)),
-      ];
-      return ClipRadLoad(items: items);
-    } on TimeoutException {
-      return const ClipRadLoad(message: 'Could not reach the server');
-    } on Exception {
-      return const ClipRadLoad(message: 'Could not reach the server');
-    }
+  }) {
+    return _clipRad(
+      token,
+      path: '/doctor/clip/radiologi',
+      referenceNumber: referenceNumber,
+      fallbackError: 'Data radiologi gagal dimuat',
+    );
   }
 
   Future<ClipLpkLoad> clipLabPk(
@@ -2284,11 +2343,37 @@ class AuthApi {
   Future<ClipRadLoad> clipPatologiAnatomi(
     String token, {
     required String referenceNumber,
+  }) {
+    return _clipRad(
+      token,
+      path: '/doctor/clip/patologi-anatomi',
+      referenceNumber: referenceNumber,
+      fallbackError: 'Data Patologi Anatomi gagal dimuat',
+    );
+  }
+
+  Future<ClipRadLoad> clipEndoskopi(
+    String token, {
+    required String referenceNumber,
+  }) {
+    return _clipRad(
+      token,
+      path: '/doctor/clip/endoskopi',
+      referenceNumber: referenceNumber,
+      fallbackError: 'Data endoskopi gagal dimuat',
+    );
+  }
+
+  Future<ClipRadLoad> _clipRad(
+    String token, {
+    required String path,
+    required String referenceNumber,
+    required String fallbackError,
   }) async {
     try {
       final uri = apiUri(
         baseUrl,
-        '/doctor/clip/patologi-anatomi',
+        path,
       ).replace(queryParameters: {'referencenumber': referenceNumber});
       final response = await _client
           .get(
@@ -2301,11 +2386,7 @@ class AuthApi {
           .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || !_isSuccess(decoded)) {
-        final message = _messageOf(
-          decoded,
-          'Data Patologi Anatomi gagal dimuat',
-        );
-        return ClipRadLoad(message: message);
+        return ClipRadLoad(message: _messageOf(decoded, fallbackError));
       }
       final data = _mapData(decoded) ?? const <String, dynamic>{};
       final raw = data['items'];
@@ -2322,6 +2403,110 @@ class AuthApi {
       return const ClipRadLoad(message: 'Could not reach the server');
     } on Exception {
       return const ClipRadLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<ClipTextLoad> clipRiwayatPenyakit(
+    String token, {
+    required String referenceNumber,
+  }) {
+    return _clipText(
+      token,
+      path: '/doctor/clip/riwayat-penyakit',
+      query: {'referencenumber': referenceNumber},
+      fallbackError: 'Data riwayat penyakit gagal dimuat',
+    );
+  }
+
+  Future<ClipTextLoad> clipObjektif(
+    String token, {
+    required String referenceNumber,
+  }) {
+    return _clipText(
+      token,
+      path: '/doctor/clip/objektif',
+      query: {'referencenumber': referenceNumber},
+      fallbackError: 'Data objektif gagal dimuat',
+    );
+  }
+
+  Future<ClipTextLoad> _clipText(
+    String token, {
+    required String path,
+    required Map<String, String> query,
+    required String fallbackError,
+  }) async {
+    try {
+      final uri = apiUri(baseUrl, path).replace(queryParameters: query);
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(apiRequestTimeout);
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        return ClipTextLoad(message: _messageOf(decoded, fallbackError));
+      }
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
+      final items = <ClipTextItem>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              ClipTextItem.fromJson(item)
+            else if (item is Map)
+              ClipTextItem.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return ClipTextLoad(items: items);
+    } on TimeoutException {
+      return const ClipTextLoad(message: 'Could not reach the server');
+    } on Exception {
+      return const ClipTextLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<ClipFarmakologisLoad> clipFarmakologis(
+    String token, {
+    required String pasienId,
+  }) async {
+    try {
+      final uri = apiUri(baseUrl, '/doctor/clip/farmakologis').replace(
+        queryParameters: {'pasienid': pasienId},
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(apiRequestTimeout);
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        return ClipFarmakologisLoad(
+          message: _messageOf(decoded, 'Data resep gagal dimuat'),
+        );
+      }
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final raw = data['items'];
+      final items = <ClipFarmakologisOrder>[
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map<String, dynamic>)
+              ClipFarmakologisOrder.fromJson(item)
+            else if (item is Map)
+              ClipFarmakologisOrder.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      return ClipFarmakologisLoad(items: items);
+    } on TimeoutException {
+      return const ClipFarmakologisLoad(message: 'Could not reach the server');
+    } on Exception {
+      return const ClipFarmakologisLoad(message: 'Could not reach the server');
     }
   }
 
