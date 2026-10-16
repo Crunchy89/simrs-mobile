@@ -31,6 +31,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
   final List<DoctorPatient> _items = [];
   List<NamedCount> _jalurMasuk = const [];
   List<NamedCount> _caraBayar = const [];
+  List<NamedCount> _ruanganCounts = const [];
   String? _error;
   bool _loading = true;
   bool _loadingMore = false;
@@ -140,6 +141,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
         _items.clear();
         _jalurMasuk = const [];
         _caraBayar = const [];
+        _ruanganCounts = const [];
       });
     } else {
       if (!_hasMore || _loadingMore) {
@@ -177,6 +179,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
       if (reset || _jalurMasuk.isEmpty) {
         _jalurMasuk = result.jalurMasuk;
         _caraBayar = result.caraBayar;
+        _ruanganCounts = result.ruangan;
       }
       _items.addAll(result.items);
     });
@@ -298,6 +301,9 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                         }(),
                         jalurMasuk: _jalurMasuk,
                         caraBayar: _caraBayar,
+                        ruangan: widget.area == 'ranap'
+                            ? _ruanganCounts
+                            : const [],
                       ),
                       if (_hasExtraFilter) ...[
                         const SizedBox(height: 4),

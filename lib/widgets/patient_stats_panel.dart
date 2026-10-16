@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 
-/// Compact, expandable summary: jumlah pasien + jalur masuk + cara bayar.
+/// Compact expandable summary. Expand shows menus; tap opens a scrollable table.
 class PatientStatsPanel extends StatefulWidget {
   const PatientStatsPanel({
     super.key,
@@ -10,18 +10,22 @@ class PatientStatsPanel extends StatefulWidget {
     this.jalurMasuk = const [],
     List<NamedCount>? jalurDaftar,
     this.caraBayar = const [],
+    this.ruangan = const [],
     this.initiallyExpanded = false,
   }) : jalurDaftar = jalurDaftar ?? jalurMasuk;
 
   final int total;
   final String? subtitle;
 
-  /// Jalur masuk (Datang ke RSUD / Rujuk dari RS lain).
+  /// Jalur masuk (Online / Offline).
   final List<NamedCount> jalurMasuk;
 
   /// Alias of [jalurMasuk] for older call sites.
   final List<NamedCount> jalurDaftar;
   final List<NamedCount> caraBayar;
+
+  /// Ranap: jumlah pasien per ruangan.
+  final List<NamedCount> ruangan;
   final bool initiallyExpanded;
 
   @override
@@ -31,22 +35,37 @@ class PatientStatsPanel extends StatefulWidget {
 class _PatientStatsPanelState extends State<PatientStatsPanel> {
   late bool _expanded = widget.initiallyExpanded;
 
-  static const _palette = <Color>[
-    Color(0xFF1A4F4C),
-    Color(0xFF2E7D6F),
-    Color(0xFF4CAF93),
-    Color(0xFF81C7B5),
-    Color(0xFFB2DFDB),
-    Color(0xFF5C6BC0),
-    Color(0xFF78909C),
-  ];
+  List<NamedCount> get _jalur =>
+      widget.jalurMasuk.isNotEmpty ? widget.jalurMasuk : widget.jalurDaftar;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final hasBreakdown =
-        widget.jalurDaftar.isNotEmpty || widget.caraBayar.isNotEmpty;
+    final menus = <_StatsMenu>[
+      if (widget.ruangan.isNotEmpty)
+        _StatsMenu(
+          title: 'Ruangan',
+          icon: Icons.meeting_room_outlined,
+          items: widget.ruangan,
+          columnLabel: 'Ruangan',
+        ),
+      if (_jalur.isNotEmpty)
+        _StatsMenu(
+          title: 'Jalur masuk',
+          icon: Icons.login_rounded,
+          items: _jalur,
+          columnLabel: 'Jalur',
+        ),
+      if (widget.caraBayar.isNotEmpty)
+        _StatsMenu(
+          title: 'Cara bayar',
+          icon: Icons.payments_outlined,
+          items: widget.caraBayar,
+          columnLabel: 'Cara bayar',
+        ),
+    ];
+    final hasBreakdown = menus.isNotEmpty;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -115,7 +134,7 @@ class _PatientStatsPanelState extends State<PatientStatsPanel> {
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
-                              _collapsedHint(),
+                              _collapsedHint(menus),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelSmall?.copyWith(
@@ -156,28 +175,26 @@ class _PatientStatsPanelState extends State<PatientStatsPanel> {
             secondChild: Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Divider(
                     height: 1,
                     color: colorScheme.outlineVariant.withValues(alpha: 0.5),
                   ),
-                  if (widget.jalurDaftar.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    _BreakdownSection(
-                      title: 'Jalur masuk',
-                      icon: Icons.login_rounded,
-                      items: widget.jalurDaftar,
-                      palette: _palette,
+                  const SizedBox(height: 10),
+                  Text(
+                    'Lihat rincian',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
                     ),
-                  ],
-                  if (widget.caraBayar.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    _BreakdownSection(
-                      title: 'Cara bayar',
-                      icon: Icons.payments_outlined,
-                      items: widget.caraBayar,
-                      palette: _palette.reversed.toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  for (var i = 0; i < menus.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    _StatsMenuTile(
+                      menu: menus[i],
+                      onTap: () => _openStatsTable(context, menus[i]),
                     ),
                   ],
                 ],
@@ -194,166 +211,284 @@ class _PatientStatsPanelState extends State<PatientStatsPanel> {
     );
   }
 
-  String _collapsedHint() {
-    final jalur = widget.jalurMasuk.isNotEmpty
-        ? widget.jalurMasuk
-        : widget.jalurDaftar;
-    if (jalur.isNotEmpty) {
-      final bits = [
-        for (final item in jalur.take(2))
-          '${_shortJalurLabel(item.name)} ${item.total}',
-      ];
-      return bits.join(' · ');
-    }
-    if (widget.caraBayar.isNotEmpty) {
-      return 'Ketuk untuk lihat cara bayar';
-    }
-    return 'Ketuk untuk detail';
+  String _collapsedHint(List<_StatsMenu> menus) {
+    return menus.map((m) => '${m.title} (${m.items.length})').join(' · ');
   }
 
-  String _shortJalurLabel(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('rujuk')) {
-      return 'Rujuk';
-    }
-    if (lower.contains('rsud') || lower.contains('datang')) {
-      return 'RSUD';
-    }
-    return name;
+  Future<void> _openStatsTable(BuildContext context, _StatsMenu menu) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _StatsTableSheet(menu: menu),
+    );
   }
 }
 
-class _BreakdownSection extends StatelessWidget {
-  const _BreakdownSection({
+class _StatsMenu {
+  const _StatsMenu({
     required this.title,
     required this.icon,
     required this.items,
-    required this.palette,
+    required this.columnLabel,
   });
 
   final String title;
   final IconData icon;
   final List<NamedCount> items;
-  final List<Color> palette;
+  final String columnLabel;
+}
+
+class _StatsMenuTile extends StatelessWidget {
+  const _StatsMenuTile({required this.menu, required this.onTap});
+
+  final _StatsMenu menu;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final sum = items.fold<int>(0, (a, b) => a + b.total);
-    final safeTotal = sum <= 0 ? 1 : sum;
+    final sum = menu.items.fold<int>(0, (a, b) => a + b.total);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 16, color: colorScheme.primary),
-            const SizedBox(width: 6),
-            Text(
-              title,
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: SizedBox(
-            height: 8,
-            child: Row(
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  if (items[i].total > 0)
-                    Expanded(
-                      flex: items[i].total,
-                      child: ColoredBox(color: palette[i % palette.length]),
-                    ),
-              ],
+    return Material(
+      color: Colors.white.withValues(alpha: 0.72),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.55),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < items.length; i++)
-              _StatChip(
-                name: items[i].name.isEmpty ? '-' : items[i].name,
-                total: items[i].total,
-                percent: (items[i].total / safeTotal * 100).round(),
-                color: palette[i % palette.length],
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(menu.icon, size: 18, color: colorScheme.primary),
               ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      menu.title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${menu.items.length} kategori · $sum pasien',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.table_rows_outlined,
+                size: 18,
+                color: colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _StatChip extends StatelessWidget {
-  const _StatChip({
-    required this.name,
-    required this.total,
-    required this.percent,
-    required this.color,
-  });
+class _StatsTableSheet extends StatelessWidget {
+  const _StatsTableSheet({required this.menu});
 
-  final String name;
-  final int total;
-  final int percent;
-  final Color color;
+  final _StatsMenu menu;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 140),
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+    final colorScheme = theme.colorScheme;
+    final items = menu.items;
+    final sum = items.fold<int>(0, (a, b) => a + b.total);
+    final safeTotal = sum <= 0 ? 1 : sum;
+    final height = MediaQuery.sizeOf(context).height * 0.7;
+
+    return SafeArea(
+      child: SizedBox(
+        height: height,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    menu.title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${items.length} baris · total $sum pasien',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '$total',
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: color,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.08),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(12),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 36,
+                      child: Text(
+                        'No',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        menu.columnLabel,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 56,
+                      child: Text(
+                        'Jumlah',
+                        textAlign: TextAlign.right,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 48,
+                      child: Text(
+                        '%',
+                        textAlign: TextAlign.right,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            '$percent%',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+            Expanded(
+              child: items.isEmpty
+                  ? const Center(child: Text('Tidak ada data.'))
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => Divider(
+                        height: 1,
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.45,
+                        ),
+                      ),
+                      itemBuilder: (context, index) {
+                        final item = items[index];
+                        final name =
+                            item.name.trim().isEmpty ? '-' : item.name.trim();
+                        final percent =
+                            (item.total / safeTotal * 100).round();
+                        final stripe = index.isEven
+                            ? Colors.white
+                            : colorScheme.surfaceContainerHighest.withValues(
+                                alpha: 0.35,
+                              );
+                        return ColoredBox(
+                          color: stripe,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 36,
+                                  child: Text(
+                                    '${index + 1}',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    name,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 56,
+                                  child: Text(
+                                    '${item.total}',
+                                    textAlign: TextAlign.right,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: colorScheme.primary,
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 48,
+                                  child: Text(
+                                    '$percent%',
+                                    textAlign: TextAlign.right,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

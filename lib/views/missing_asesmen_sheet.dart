@@ -147,8 +147,8 @@ class _MissingAsesmenSheetState extends State<_MissingAsesmenSheet> {
                   const SizedBox(height: 4),
                   Text(
                     _total > 0
-                        ? '$_total pasien pulang tanpa asesmen (semua tanggal)'
-                        : 'Semua pasien pulang sudah punya asesmen',
+                        ? '$_total pasien pulang tanpa asesmen (bulan ini)'
+                        : 'Semua pasien pulang bulan ini sudah punya asesmen',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -267,6 +267,38 @@ class _MissingAsesmenSheetState extends State<_MissingAsesmenSheet> {
                                                             .onSurfaceVariant,
                                                       ),
                                                 ),
+                                                if (patient.status
+                                                    .isNotEmpty) ...[
+                                                  const SizedBox(height: 6),
+                                                  Container(
+                                                    padding:
+                                                        const EdgeInsets
+                                                            .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 3,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: colorScheme
+                                                          .secondaryContainer
+                                                          .withValues(
+                                                        alpha: 0.65,
+                                                      ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      'Status pulang: ${patient.status}',
+                                                      style: theme
+                                                          .textTheme.labelSmall
+                                                          ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ],
                                             ),
                                           ),

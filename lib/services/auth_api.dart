@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:simrs_mobile/services/api_base_url.dart';
+import 'package:simrs_mobile/services/logging_http_client.dart';
 
 /// Matches flutter-api `registerV1` — all HTTP APIs are under `/api/v1`.
 const kApiRoot = '/api/v1';
@@ -307,6 +308,7 @@ class DoctorPatientLoad {
     this.total = 0,
     this.jalurMasuk = const [],
     this.caraBayar = const [],
+    this.ruangan = const [],
     this.message,
   });
 
@@ -315,9 +317,12 @@ class DoctorPatientLoad {
   final int limit;
   final int total;
 
-  /// Jalur masuk: Datang ke RSUD / Rujuk dari RS lain (`jalur_masuk` / legacy `jalur_daftar`).
+  /// Jalur masuk: Online (MJKN) / Offline (offsite).
   final List<NamedCount> jalurMasuk;
   final List<NamedCount> caraBayar;
+
+  /// Ranap header: counts by roomname.
+  final List<NamedCount> ruangan;
   final String? message;
 
   /// Alias for older call sites.
@@ -1302,8 +1307,9 @@ class PasswordChange {
 }
 
 class AuthApi {
+  /// Pass [client] in tests. Production/debug uses [createApiHttpClient].
   AuthApi({http.Client? client, String? baseUrl})
-    : _client = client ?? http.Client(),
+    : _client = client ?? createApiHttpClient(),
       baseUrl = baseUrl ?? apiBaseUrl();
 
   final http.Client _client;
@@ -1748,6 +1754,7 @@ class AuthApi {
             ? jalurMasuk
             : parseCounts(decoded['jalur_daftar']),
         caraBayar: parseCounts(decoded['cara_bayar']),
+        ruangan: parseCounts(decoded['ruangan']),
       );
     } on TimeoutException {
       return const DoctorPatientLoad(message: 'Could not reach the server');

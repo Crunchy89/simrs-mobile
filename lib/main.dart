@@ -19,7 +19,10 @@ Future<void> main() async {
   await hideAndroidNavigationBar();
   final envFile = resolveEnvFileName();
   await dotenv.load(fileName: envFile, isOptional: true);
-  debugPrint('SIMRS env file: $envFile');
+  debugPrint(
+    'SIMRS env: $envFile'
+    ' (${isProductionBuild ? 'production' : 'development'})',
+  );
   final baseUrl = await resolveApiBaseUrl();
   runApp(MyApp(apiBaseUrl: baseUrl));
 }
