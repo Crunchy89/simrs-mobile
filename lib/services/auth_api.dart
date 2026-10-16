@@ -8,6 +8,9 @@ import 'package:simrs_mobile/services/logging_http_client.dart';
 /// Matches flutter-api `registerV1` — all HTTP APIs are under `/api/v1`.
 const kApiRoot = '/api/v1';
 
+/// Max wait for API calls (home counts / large histori can be slow).
+const Duration apiRequestTimeout = Duration(minutes: 5);
+
 Uri apiUri(String baseUrl, String path, [Map<String, String>? query]) {
   final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
   var normalized = path.trim();
@@ -1329,7 +1332,7 @@ class AuthApi {
             },
             body: jsonEncode({'username': username, 'password': password}),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
 
       Object? decoded;
       try {
@@ -1402,7 +1405,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
 
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
@@ -1430,7 +1433,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
 
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
@@ -1467,7 +1470,7 @@ class AuthApi {
     try {
       final streamed = await _client
           .send(request)
-          .timeout(const Duration(seconds: 30));
+          .timeout(apiRequestTimeout);
       final response = await http.Response.fromStream(streamed);
       final decoded = jsonDecode(response.body);
       final foto = decoded is Map ? decoded['foto'] : null;
@@ -1500,7 +1503,7 @@ class AuthApi {
             },
             body: jsonEncode({'email': email}),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       final message = decoded is Map && decoded['pesan'] is String
           ? decoded['pesan'] as String
@@ -1545,7 +1548,7 @@ class AuthApi {
               'message': message,
             }),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       final text = decoded is Map && decoded['pesan'] is String
           ? decoded['pesan'] as String
@@ -1587,7 +1590,7 @@ class AuthApi {
               'password_confirm': passwordConfirm,
             }),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       final message = decoded is Map && decoded['pesan'] is String
           ? decoded['pesan'] as String
@@ -1633,7 +1636,7 @@ class AuthApi {
               'password_confirm': passwordConfirm,
             }),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       final message = decoded is Map && decoded['pesan'] is String
           ? decoded['pesan'] as String
@@ -1666,7 +1669,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         return const [];
@@ -1714,7 +1717,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -1780,7 +1783,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -1827,7 +1830,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -1864,7 +1867,7 @@ class AuthApi {
             },
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 30));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -1909,7 +1912,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 30));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -1942,7 +1945,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 30));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -1985,7 +1988,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 45));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2035,7 +2038,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 60));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2071,7 +2074,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2130,7 +2133,7 @@ class AuthApi {
               'penerima_instruksi': penerima,
             }),
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2195,7 +2198,7 @@ class AuthApi {
             },
             body: jsonEncode({'id': id}),
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2232,7 +2235,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2264,7 +2267,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2329,7 +2332,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2372,7 +2375,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2417,7 +2420,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2455,7 +2458,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         return const [];
@@ -2489,7 +2492,7 @@ class AuthApi {
             },
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2530,7 +2533,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         return const [];
@@ -2569,7 +2572,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2605,7 +2608,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         return const [];
@@ -2639,7 +2642,7 @@ class AuthApi {
             },
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2675,7 +2678,7 @@ class AuthApi {
             },
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2709,7 +2712,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2750,7 +2753,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         return const [];
@@ -2779,7 +2782,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2822,7 +2825,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode != 200 || decoded is! Map) {
         final message = decoded is Map && decoded['pesan'] is String
@@ -2868,7 +2871,7 @@ class AuthApi {
               'password_confirm': passwordConfirm,
             }),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
       final decoded = jsonDecode(response.body);
       final message = decoded is Map && decoded['pesan'] is String
           ? decoded['pesan'] as String
@@ -2901,7 +2904,7 @@ class AuthApi {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiRequestTimeout);
     } on Object {
       // Leaving the profile still ends the session on this device.
     }
