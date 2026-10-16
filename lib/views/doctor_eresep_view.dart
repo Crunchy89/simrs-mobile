@@ -45,6 +45,7 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _speechReady = false;
   bool _keepListening = false;
+  int _listenSession = 0;
   String? _listeningField;
   String _baseBeforeListen = '';
 
@@ -78,22 +79,17 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
         }
       },
       onStatus: (status) {
-        if (!mounted) {
-          return;
-        }
-        if (!_keepListening) {
-          if (_listeningField != null) {
-            setState(() => _listeningField = null);
-          }
+        if (!mounted || !_keepListening) {
           return;
         }
         if (status == 'done' || status == 'notListening') {
+          final session = _listenSession;
           _baseBeforeListen = _cara.text;
           Future<void>.delayed(const Duration(milliseconds: 180), () {
-            if (!mounted || !_keepListening) {
+            if (!mounted || !_keepListening || session != _listenSession) {
               return;
             }
-            _startListenSession();
+            _startListenSession(session);
           });
         }
       },
@@ -106,6 +102,7 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
 
   Future<void> _stopVoice() async {
     _keepListening = false;
+    _listenSession++;
     if (_speech.isListening) {
       await _speech.stop();
     }
@@ -133,17 +130,27 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
         return;
       }
     }
-    if (_speech.isListening) {
-      await _speech.stop();
+    if (_listeningField != null || _speech.isListening) {
+      _keepListening = false;
+      _listenSession++;
+      if (_speech.isListening) {
+        await _speech.stop();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      if (!mounted) {
+        return;
+      }
     }
+    final session = ++_listenSession;
     _baseBeforeListen = _cara.text;
     _keepListening = true;
     setState(() => _listeningField = field);
-    await _startListenSession();
+    await _startListenSession(session);
   }
 
-  Future<void> _startListenSession() async {
-    if (!_keepListening || !mounted) {
+  Future<void> _startListenSession([int? session]) async {
+    final active = session ?? _listenSession;
+    if (!_keepListening || active != _listenSession || !mounted) {
       return;
     }
     const field = 'cara';
@@ -159,7 +166,10 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
           pauseFor: const Duration(seconds: 8),
         ),
         onResult: (result) {
-          if (!mounted || !_keepListening || _listeningField != field) {
+          if (!mounted ||
+              !_keepListening ||
+              active != _listenSession ||
+              _listeningField != field) {
             return;
           }
           final spoken = result.recognizedWords.trim();
@@ -178,10 +188,10 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
         },
       );
     } on Object {
-      if (_keepListening && mounted) {
+      if (_keepListening && mounted && active == _listenSession) {
         Future<void>.delayed(const Duration(milliseconds: 300), () {
-          if (_keepListening && mounted) {
-            _startListenSession();
+          if (_keepListening && mounted && active == _listenSession) {
+            _startListenSession(active);
           }
         });
       }

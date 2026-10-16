@@ -122,6 +122,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       // other) route cannot sit on top of Login after sign-out.
       key: ValueKey<String>(_token == null ? 'logged-out' : 'logged-in'),
       title: 'SIMRS Praya',
+      // Tap outside any field / dismiss keyboard → clear focus app-wide.
+      builder: (context, child) {
+        return GestureDetector(
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          behavior: HitTestBehavior.translucent,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       theme: ThemeData(
         colorScheme: colorScheme,
         scaffoldBackgroundColor: const Color(0xFFF4F6F5),

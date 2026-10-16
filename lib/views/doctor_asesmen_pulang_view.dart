@@ -77,6 +77,8 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _speechReady = false;
   bool _keepListening = false;
+  /// Bumped on stop/switch so stale onStatus/onResult callbacks are ignored.
+  int _listenSession = 0;
   String? _listeningField;
   String _baseBeforeListen = '';
   TextEditingController? _listeningController;
@@ -141,27 +143,23 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
         // Keep going unless user stopped; platform may emit transient errors.
       },
       onStatus: (status) {
-        if (!mounted) {
-          return;
-        }
-        if (!_keepListening) {
-          if (_listeningField != null) {
-            setState(() => _listeningField = null);
-          }
+        if (!mounted || !_keepListening) {
           return;
         }
         if (status == 'done' || status == 'notListening') {
-          // Commit current field text so the next utterance appends,
-          // instead of replacing the last spoken segment after a pause.
+          final session = _listenSession;
           final live = _listeningController;
           if (live != null) {
             _baseBeforeListen = live.text;
           }
           Future<void>.delayed(const Duration(milliseconds: 180), () {
-            if (!mounted || !_keepListening || _listeningController == null) {
+            if (!mounted ||
+                !_keepListening ||
+                session != _listenSession ||
+                _listeningController == null) {
               return;
             }
-            _startListenSession();
+            _startListenSession(session);
           });
         }
       },
@@ -174,6 +172,7 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
 
   Future<void> _stopVoice() async {
     _keepListening = false;
+    _listenSession++;
     _listeningController = null;
     if (_speech.isListening) {
       await _speech.stop();
@@ -204,14 +203,24 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
         return;
       }
     }
-    if (_speech.isListening) {
-      await _speech.stop();
+    // Switch from another field: invalidate old session, stop cleanly, then start.
+    if (_listeningField != null || _speech.isListening) {
+      _keepListening = false;
+      _listenSession++;
+      if (_speech.isListening) {
+        await _speech.stop();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      if (!mounted) {
+        return;
+      }
     }
+    final session = ++_listenSession;
     _baseBeforeListen = controller.text;
     _listeningController = controller;
     _keepListening = true;
     setState(() => _listeningField = field);
-    await _startListenSession();
+    await _startListenSession(session);
   }
 
   void _showFloatingToast(String message, {bool error = false}) {
@@ -228,8 +237,12 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
     });
   }
 
-  Future<void> _startListenSession() async {
-    if (!_keepListening || _listeningController == null || !mounted) {
+  Future<void> _startListenSession([int? session]) async {
+    final active = session ?? _listenSession;
+    if (!_keepListening ||
+        active != _listenSession ||
+        _listeningController == null ||
+        !mounted) {
       return;
     }
     final controller = _listeningController!;
@@ -248,7 +261,11 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
           pauseFor: const Duration(seconds: 8),
         ),
         onResult: (result) {
-          if (!mounted || !_keepListening || _listeningField != field) {
+          if (!mounted ||
+              !_keepListening ||
+              active != _listenSession ||
+              _listeningField != field ||
+              !identical(_listeningController, controller)) {
             return;
           }
           final spoken = result.recognizedWords.trim();
@@ -268,10 +285,10 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
         },
       );
     } on Object {
-      if (_keepListening && mounted) {
+      if (_keepListening && mounted && active == _listenSession) {
         Future<void>.delayed(const Duration(milliseconds: 300), () {
-          if (_keepListening && mounted) {
-            _startListenSession();
+          if (_keepListening && mounted && active == _listenSession) {
+            _startListenSession(active);
           }
         });
       }
