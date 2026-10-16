@@ -44,6 +44,7 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
 
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _speechReady = false;
+  bool _keepListening = false;
   String? _listeningField;
   String _baseBeforeListen = '';
 
@@ -58,6 +59,7 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
 
   @override
   void dispose() {
+    _keepListening = false;
     _debounce?.cancel();
     _toastTimer?.cancel();
     _speech.stop();
@@ -71,17 +73,28 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
   Future<void> _initSpeech() async {
     final ok = await _speech.initialize(
       onError: (_) {
-        if (!mounted) {
+        if (!mounted || !_keepListening) {
           return;
         }
-        setState(() => _listeningField = null);
       },
       onStatus: (status) {
         if (!mounted) {
           return;
         }
+        if (!_keepListening) {
+          if (_listeningField != null) {
+            setState(() => _listeningField = null);
+          }
+          return;
+        }
         if (status == 'done' || status == 'notListening') {
-          setState(() => _listeningField = null);
+          _baseBeforeListen = _cara.text;
+          Future<void>.delayed(const Duration(milliseconds: 180), () {
+            if (!mounted || !_keepListening) {
+              return;
+            }
+            _startListenSession();
+          });
         }
       },
     );
@@ -91,7 +104,8 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
     setState(() => _speechReady = ok);
   }
 
-  Future<void> _finishListening() async {
+  Future<void> _stopVoice() async {
+    _keepListening = false;
     if (_speech.isListening) {
       await _speech.stop();
     }
@@ -103,7 +117,7 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
   Future<void> _toggleVoiceCara() async {
     const field = 'cara';
     if (_listeningField == field) {
-      await _finishListening();
+      await _stopVoice();
       return;
     }
     if (!_speechReady) {
@@ -123,34 +137,55 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
       await _speech.stop();
     }
     _baseBeforeListen = _cara.text;
+    _keepListening = true;
     setState(() => _listeningField = field);
-    await _speech.listen(
-      listenOptions: stt.SpeechListenOptions(
-        localeId: 'id_ID',
-        partialResults: true,
-        listenMode: stt.ListenMode.dictation,
-        cancelOnError: true,
-        listenFor: const Duration(minutes: 1),
-        pauseFor: const Duration(seconds: 2),
-      ),
-      onResult: (result) {
-        if (!mounted || _listeningField != field) {
-          return;
-        }
-        final spoken = result.recognizedWords.trim();
-        final next = _baseBeforeListen.trimRight().isEmpty
-            ? spoken
-            : '${_baseBeforeListen.trimRight()} $spoken';
-        _cara.value = TextEditingValue(
-          text: next,
-          selection: TextSelection.collapsed(offset: next.length),
-        );
-        if (result.finalResult) {
-          _baseBeforeListen = next;
-          _finishListening();
-        }
-      },
-    );
+    await _startListenSession();
+  }
+
+  Future<void> _startListenSession() async {
+    if (!_keepListening || !mounted) {
+      return;
+    }
+    const field = 'cara';
+    _baseBeforeListen = _cara.text;
+    try {
+      await _speech.listen(
+        listenOptions: stt.SpeechListenOptions(
+          localeId: 'id_ID',
+          partialResults: true,
+          listenMode: stt.ListenMode.dictation,
+          cancelOnError: false,
+          listenFor: const Duration(minutes: 30),
+          pauseFor: const Duration(seconds: 8),
+        ),
+        onResult: (result) {
+          if (!mounted || !_keepListening || _listeningField != field) {
+            return;
+          }
+          final spoken = result.recognizedWords.trim();
+          if (spoken.isEmpty) {
+            return;
+          }
+          final base = _baseBeforeListen.trimRight();
+          final next = base.isEmpty ? spoken : '$base $spoken';
+          _cara.value = TextEditingValue(
+            text: next,
+            selection: TextSelection.collapsed(offset: next.length),
+          );
+          if (result.finalResult) {
+            _baseBeforeListen = next;
+          }
+        },
+      );
+    } on Object {
+      if (_keepListening && mounted) {
+        Future<void>.delayed(const Duration(milliseconds: 300), () {
+          if (_keepListening && mounted) {
+            _startListenSession();
+          }
+        });
+      }
+    }
   }
 
   void _showToast(
@@ -341,10 +376,15 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
       return;
     }
     setState(() => _saving = false);
+    final wasEditing = _editing;
     _showToast(
-      result.message,
+      result.message.trim().isNotEmpty
+          ? result.message
+          : (result.success
+                ? (wasEditing ? 'Obat berhasil diubah' : 'Obat berhasil ditambah')
+                : 'Gagal menyimpan obat'),
       kind: result.success
-          ? (_editing ? _EresepToastKind.update : _EresepToastKind.create)
+          ? (wasEditing ? _EresepToastKind.update : _EresepToastKind.create)
           : _EresepToastKind.error,
     );
     if (result.success) {
@@ -431,7 +471,9 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
       return;
     }
     _showToast(
-      result.message,
+      result.message.trim().isNotEmpty
+          ? result.message
+          : (result.success ? 'Obat berhasil dihapus' : 'Gagal menghapus obat'),
       kind: result.success
           ? _EresepToastKind.delete
           : _EresepToastKind.error,
@@ -764,6 +806,12 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
                                 children: [
                                   IconButton(
                                     tooltip: 'Ubah',
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 36,
+                                      minHeight: 36,
+                                    ),
                                     onPressed: _saving
                                         ? null
                                         : () => _startEdit(line),
@@ -771,6 +819,12 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
                                   ),
                                   IconButton(
                                     tooltip: 'Hapus',
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 36,
+                                      minHeight: 36,
+                                    ),
                                     onPressed: _saving
                                         ? null
                                         : () => _delete(line),
@@ -832,37 +886,89 @@ class _DoctorEresepViewState extends State<DoctorEresepView> {
                 Expanded(child: content),
               ],
             ),
-            if (toast != null)
+            if (_listeningField != null)
               Positioned(
-                left: 20,
-                right: 20,
+                left: 16,
+                right: 16,
+                top: 56,
+                child: Material(
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(14),
+                  color: const Color(0xFFB42318),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.mic, color: Colors.white, size: 20),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Mendengarkan… ketuk Stop untuk selesai',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              height: 1.3,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _stopVoice,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            visualDensity: VisualDensity.compact,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: Size.zero,
+                          ),
+                          child: const Text('Stop'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else if (toast != null)
+              Positioned(
+                left: 16,
+                right: 16,
                 top: 56,
                 child: Material(
                   elevation: 8,
                   borderRadius: BorderRadius.circular(14),
                   color: _toastBackground(_toastKind, colorScheme),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                    padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
                     child: Row(
                       children: [
                         Icon(
                           _toastIcon(_toastKind),
                           color: Colors.white,
-                          size: 22,
+                          size: 20,
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             toast,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w600,
                               height: 1.3,
+                              fontSize: 13,
                             ),
                           ),
                         ),
                         IconButton(
                           visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
                           onPressed: () {
                             _toastTimer?.cancel();
                             setState(() => _toastMessage = null);

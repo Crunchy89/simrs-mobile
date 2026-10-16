@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:simrs_mobile/services/auth_api.dart';
 import 'package:simrs_mobile/views/doctor_clip_sheets.dart';
@@ -51,6 +53,10 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
   AsesmenPulangData? _meta;
   ClipAvailability _clips = const ClipAvailability();
 
+  Timer? _toastTimer;
+  String? _toastMessage;
+  bool _toastError = false;
+
   String get _reference {
     final meta = _meta;
     if (meta != null && meta.referenceNumber.isNotEmpty) {
@@ -103,6 +109,7 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
   @override
   void dispose() {
     _keepListening = false;
+    _toastTimer?.cancel();
     _speech.stop();
     _diagnosisMasuk.dispose();
     _lastRoom.dispose();
@@ -144,8 +151,13 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
           return;
         }
         if (status == 'done' || status == 'notListening') {
-          // Restart until user taps stop (continuous dictation).
-          Future<void>.delayed(const Duration(milliseconds: 120), () {
+          // Commit current field text so the next utterance appends,
+          // instead of replacing the last spoken segment after a pause.
+          final live = _listeningController;
+          if (live != null) {
+            _baseBeforeListen = live.text;
+          }
+          Future<void>.delayed(const Duration(milliseconds: 180), () {
             if (!mounted || !_keepListening || _listeningController == null) {
               return;
             }
@@ -185,15 +197,10 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
         if (!mounted) {
           return;
         }
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Mikrofon / speech recognition tidak tersedia di perangkat ini',
-              ),
-            ),
-          );
+        _showFloatingToast(
+          'Mikrofon / speech recognition tidak tersedia di perangkat ini',
+          error: true,
+        );
         return;
       }
     }
@@ -207,12 +214,28 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
     await _startListenSession();
   }
 
+  void _showFloatingToast(String message, {bool error = false}) {
+    _toastTimer?.cancel();
+    setState(() {
+      _toastMessage = message;
+      _toastError = error;
+    });
+    _toastTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _toastMessage = null);
+    });
+  }
+
   Future<void> _startListenSession() async {
     if (!_keepListening || _listeningController == null || !mounted) {
       return;
     }
     final controller = _listeningController!;
     final field = _listeningField;
+    // Always append to whatever is already in the field.
+    _baseBeforeListen = controller.text;
     try {
       await _speech.listen(
         listenOptions: stt.SpeechListenOptions(
@@ -221,7 +244,8 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
           listenMode: stt.ListenMode.dictation,
           cancelOnError: false,
           listenFor: const Duration(minutes: 30),
-          pauseFor: const Duration(seconds: 5),
+          // Longer pause before OS ends the session; we still restart on done.
+          pauseFor: const Duration(seconds: 8),
         ),
         onResult: (result) {
           if (!mounted || !_keepListening || _listeningField != field) {
@@ -231,9 +255,8 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
           if (spoken.isEmpty) {
             return;
           }
-          final next = _baseBeforeListen.trimRight().isEmpty
-              ? spoken
-              : '${_baseBeforeListen.trimRight()} $spoken';
+          final base = _baseBeforeListen.trimRight();
+          final next = base.isEmpty ? spoken : '$base $spoken';
           controller.value = TextEditingValue(
             text: next,
             selection: TextSelection.collapsed(offset: next.length),
@@ -381,21 +404,22 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
       return;
     }
     setState(() => _saving = false);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            result.message?.isNotEmpty == true
-                ? result.message!
-                : (result.success
-                      ? 'Data berhasil disimpan'
-                      : 'Gagal menyimpan'),
-          ),
-        ),
-      );
+    final message = result.message?.isNotEmpty == true
+        ? result.message!
+        : (result.success
+              ? (_id > 0
+                    ? 'Asesmen pulang berhasil diupdate'
+                    : 'Asesmen pulang berhasil disimpan')
+              : 'Gagal menyimpan');
+    _showFloatingToast(message, error: !result.success);
     if (result.success) {
-      Navigator.of(context).pop(true);
+      if (result.data != null && result.data!.id > 0) {
+        _id = result.data!.id;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
     }
   }
 
@@ -459,64 +483,18 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
                 ),
                 children: [
           _patientHeader(theme, colorScheme),
-          if (_listeningField != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Material(
-                color: theme.colorScheme.errorContainer.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.mic,
-                        size: 18,
-                        color: theme.colorScheme.error,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Mendengarkan… ketuk ikon mic lagi untuk berhenti',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _stopVoice,
-                        child: const Text('Stop'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           _sectionLabel(theme, colorScheme, 'Identitas & rawat'),
           _field('Diagnosis masuk', _diagnosisMasuk, voiceKey: 'diagnosisMasuk'),
           _field('Ruang rawat terakhir', _lastRoom),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _dateField(
-                  'Tanggal masuk',
-                  _dateIn,
-                  required: true,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _dateField(
-                  'Tanggal pulang',
-                  _dateOut,
-                  required: true,
-                ),
-              ),
-            ],
+          _dateField(
+            'Tanggal masuk',
+            _dateIn,
+            required: true,
+          ),
+          _dateField(
+            'Tanggal pulang',
+            _dateOut,
+            required: true,
           ),
           _field('P. jawab jaminan', _namaPjb),
           _sectionLabel(theme, colorScheme, 'Ringkasan klinis'),
@@ -759,35 +737,74 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
 
     return Scaffold(
       body: AppPage(
-        child: Column(
+        child: Stack(
           children: [
-            SizedBox(
-              height: 48,
-              child: NavigationToolbar(
-                leading: const IosBackButton(),
-                middle: Text(
-                  'Asesmen Pulang',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+            Column(
+              children: [
+                SizedBox(
+                  height: 48,
+                  child: NavigationToolbar(
+                    leading: const IosBackButton(),
+                    middle: Text(
+                      'Asesmen Pulang',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '${widget.patient.patientName} · $subtitle',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${widget.patient.patientName} · $subtitle',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                Expanded(child: content),
+              ],
             ),
-            Expanded(child: content),
+            if (_listeningField != null)
+              Positioned(
+                left: 16,
+                right: 16,
+                top: 56,
+                child: _FloatingBanner(
+                  color: const Color(0xFFB42318),
+                  icon: Icons.mic,
+                  message: 'Mendengarkan… ketuk Stop untuk selesai',
+                  actionLabel: 'Stop',
+                  onAction: _stopVoice,
+                ),
+              )
+            else if (_toastMessage != null)
+              Positioned(
+                left: 16,
+                right: 16,
+                top: 56,
+                child: _FloatingBanner(
+                  color: _toastError
+                      ? colorScheme.error
+                      : const Color(0xFF1B7F4E),
+                  icon: _toastError
+                      ? Icons.error_outline
+                      : Icons.check_circle_outline,
+                  message: _toastMessage!,
+                  actionLabel: null,
+                  onDismiss: () {
+                    _toastTimer?.cancel();
+                    setState(() => _toastMessage = null);
+                  },
+                ),
+              ),
           ],
         ),
       ),
@@ -854,6 +871,55 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
     );
   }
 
+  Widget _fieldLabel(String label, {bool required = false}) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text.rich(
+        TextSpan(
+          text: label,
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurface,
+            height: 1.25,
+          ),
+          children: [
+            if (required)
+              TextSpan(
+                text: ' *',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    String? hint,
+    String? helper,
+    Widget? suffixIcon,
+    BoxConstraints? suffixIconConstraints,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return InputDecoration(
+      hintText: hint,
+      helperText: helper,
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      isDense: true,
+      suffixIcon: suffixIcon,
+      suffixIconConstraints: suffixIconConstraints,
+    );
+  }
+
   Widget _field(
     String label,
     TextEditingController controller, {
@@ -865,10 +931,11 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
     final listening = voiceKey != null && _listeningField == voiceKey;
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _fieldLabel(label),
           if (clipActions.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -878,8 +945,13 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
                 children: [
                   for (final action in clipActions)
                     ActionChip(
-                      avatar: Icon(action.icon, size: 16),
-                      label: Text(action.label),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      avatar: Icon(action.icon, size: 15),
+                      label: Text(
+                        action.label,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       onPressed: action.onTap,
                     ),
                 ],
@@ -889,22 +961,9 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
             controller: controller,
             maxLines: maxLines,
             textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: label,
-              helperText: helper,
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.7),
-                ),
-              ),
-              isDense: true,
-              hintText: listening ? 'Mendengarkan…' : null,
+            decoration: _inputDecoration(
+              helper: helper,
+              hint: listening ? 'Mendengarkan…' : null,
               suffixIcon: voiceKey == null
                   ? null
                   : IconButton(
@@ -932,63 +991,136 @@ class _DoctorAsesmenPulangViewState extends State<DoctorAsesmenPulangView> {
     bool allowClear = false,
     bool allowDash = false,
   }) {
+    Widget iconBtn({
+      required String tooltip,
+      required VoidCallback onPressed,
+      required IconData icon,
+    }) {
+      return IconButton(
+        tooltip: tooltip,
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 32, height: 40),
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18),
+      );
+    }
+
     final actions = <Widget>[
       if (allowDash)
-        IconButton(
+        iconBtn(
           tooltip: 'Isi - (meninggal)',
-          onPressed: () {
-            setState(() => controller.text = '-');
-          },
-          icon: const Icon(Icons.remove, size: 20),
+          onPressed: () => setState(() => controller.text = '-'),
+          icon: Icons.remove,
         ),
       if (allowClear && controller.text.trim().isNotEmpty)
-        IconButton(
+        iconBtn(
           tooltip: 'Kosongkan',
-          onPressed: () {
-            setState(() => controller.clear());
-          },
-          icon: const Icon(Icons.clear, size: 20),
+          onPressed: () => setState(() => controller.clear()),
+          icon: Icons.clear,
         ),
-      IconButton(
+      iconBtn(
         tooltip: 'Pilih tanggal',
         onPressed: () => _pickDate(controller, required: required),
-        icon: const Icon(Icons.calendar_today_outlined, size: 20),
+        icon: Icons.calendar_today_outlined,
       ),
     ];
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
-        controller: controller,
-        readOnly: true,
-        onTap: () => _pickDate(controller, required: required),
-        decoration: InputDecoration(
-          labelText: label,
-          helperText: helper,
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(
-              color: Theme.of(context)
-                  .colorScheme
-                  .outlineVariant
-                  .withValues(alpha: 0.7),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _fieldLabel(label, required: required),
+          TextField(
+            controller: controller,
+            readOnly: true,
+            onTap: () => _pickDate(controller, required: required),
+            decoration: _inputDecoration(
+              helper: helper,
+              hint: required ? 'dd-mm-yyyy' : 'Opsional · dd-mm-yyyy',
+              suffixIconConstraints: BoxConstraints(
+                minWidth: 32.0 * actions.length,
+                maxWidth: 32.0 * actions.length,
+                minHeight: 40,
+              ),
+              suffixIcon: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  for (final action in actions)
+                    SizedBox(width: 32, height: 40, child: action),
+                ],
+              ),
             ),
           ),
-          isDense: true,
-          hintText: required ? 'dd-mm-yyyy' : 'Opsional · dd-mm-yyyy',
-          suffixIcon: actions.length == 1
-              ? actions.first
-              : SizedBox(
-                  width: 40.0 * actions.length,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: actions,
-                  ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FloatingBanner extends StatelessWidget {
+  const _FloatingBanner({
+    required this.color,
+    required this.icon,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+    this.onDismiss,
+  });
+
+  final Color color;
+  final IconData icon;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      elevation: 8,
+      borderRadius: BorderRadius.circular(14),
+      color: color,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+        child: Row(
+          children: [
+            Icon(icon, color: Colors.white, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  height: 1.3,
+                  fontSize: 13,
                 ),
+              ),
+            ),
+            if (actionLabel != null)
+              TextButton(
+                onPressed: onAction,
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: Size.zero,
+                ),
+                child: Text(actionLabel!),
+              )
+            else if (onDismiss != null)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                onPressed: onDismiss,
+                icon: const Icon(Icons.close, color: Colors.white, size: 18),
+              ),
+          ],
         ),
       ),
     );
