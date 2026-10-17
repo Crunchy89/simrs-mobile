@@ -24,8 +24,8 @@ android {
     }
 
     defaultConfig {
-        // Personal reverse-DNS (avoid id.go.* so store review does not treat this as a gov app).
-        applicationId = "com.ferdy.simcare"
+        // Must match Play Console package name exactly.
+        applicationId = "com.ferdy.SimCare"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -33,23 +33,26 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
-            create("release") {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = keystoreProperties["storeFile"]?.let { file(it as String) }
-                storePassword = keystoreProperties["storePassword"] as String
+        create("release") {
+            check(keystorePropertiesFile.exists()) {
+                "Missing android/key.properties — required for Play Store release signing."
             }
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+                ?: error("keyAlias missing in key.properties")
+            keyPassword = keystoreProperties.getProperty("keyPassword")
+                ?: error("keyPassword missing in key.properties")
+            storePassword = keystoreProperties.getProperty("storePassword")
+                ?: error("storePassword missing in key.properties")
+            val storeFilePath = keystoreProperties.getProperty("storeFile")
+                ?: error("storeFile missing in key.properties")
+            // Paths in key.properties are relative to android/ (project root).
+            storeFile = rootProject.file(storeFilePath)
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
