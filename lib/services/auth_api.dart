@@ -198,6 +198,8 @@ class BedLoad {
 
 int _count(Object? value) => value is num ? value.toInt() : 0;
 
+double _money(Object? value) => value is num ? value.toDouble() : 0;
+
 class HomeEntry {
   const HomeEntry({
     required this.id,
@@ -1240,6 +1242,132 @@ class EresepLineItem {
       status.trim().toLowerCase() == 'pending';
 }
 
+class RemunerasiLine {
+  const RemunerasiLine({required this.label, this.bruto = 0});
+
+  factory RemunerasiLine.fromJson(Map<String, dynamic> json) {
+    return RemunerasiLine(
+      label: _text(json['label']),
+      bruto: _money(json['bruto']),
+    );
+  }
+
+  final String label;
+  final double bruto;
+}
+
+class RemunerasiCategory {
+  const RemunerasiCategory({
+    required this.name,
+    this.amount = 0,
+    this.note = '',
+  });
+
+  factory RemunerasiCategory.fromJson(Map<String, dynamic> json) {
+    return RemunerasiCategory(
+      name: _text(json['name']),
+      amount: _money(json['amount']),
+      note: _text(json['note']),
+    );
+  }
+
+  final String name;
+  final double amount;
+  final String note;
+}
+
+class RemunerasiData {
+  const RemunerasiData({
+    this.month = '',
+    this.year = 0,
+    this.name = '',
+    this.lokasi = '',
+    this.paramedis = false,
+    this.totalScore = 0,
+    this.pajakPct = 0,
+    this.lines = const [],
+    this.bruto = 0,
+    this.pajak = 0,
+    this.netto = 0,
+    this.categories = const [],
+    this.jasaTotal = 0,
+    this.available = false,
+    this.message = '',
+    this.note = '',
+  });
+
+  factory RemunerasiData.fromJson(Map<String, dynamic> json) {
+    return RemunerasiData(
+      month: _text(json['month']),
+      year: _count(json['year']),
+      name: _text(json['name']),
+      lokasi: _text(json['lokasi']),
+      paramedis: json['paramedis'] == true,
+      totalScore: _count(json['total_score']),
+      pajakPct: _money(json['pajak_pct']),
+      lines: [
+        if (json['lines'] is List)
+          for (final item in json['lines'] as List)
+            if (item is Map<String, dynamic>)
+              RemunerasiLine.fromJson(item)
+            else if (item is Map)
+              RemunerasiLine.fromJson(Map<String, dynamic>.from(item)),
+      ],
+      bruto: _money(json['bruto']),
+      pajak: _money(json['pajak']),
+      netto: _money(json['netto']),
+      categories: [
+        if (json['categories'] is List)
+          for (final item in json['categories'] as List)
+            if (item is Map<String, dynamic>)
+              RemunerasiCategory.fromJson(item)
+            else if (item is Map)
+              RemunerasiCategory.fromJson(Map<String, dynamic>.from(item)),
+      ],
+      jasaTotal: _money(json['jasa_total']),
+      available: json['available'] == true,
+      message: _text(json['message']),
+      note: _text(json['note']),
+    );
+  }
+
+  final String month;
+  final int year;
+  final String name;
+  final String lokasi;
+  final bool paramedis;
+  final int totalScore;
+  final double pajakPct;
+  final List<RemunerasiLine> lines;
+  final double bruto;
+  final double pajak;
+  final double netto;
+  final List<RemunerasiCategory> categories;
+  final double jasaTotal;
+  final bool available;
+  final String message;
+  final String note;
+}
+
+class RemunerasiLoad {
+  const RemunerasiLoad({this.data, this.message});
+
+  final RemunerasiData? data;
+  final String? message;
+}
+
+class RemunerasiPeriodsLoad {
+  const RemunerasiPeriodsLoad({
+    this.months = const [],
+    this.years = const [],
+    this.message,
+  });
+
+  final List<String> months;
+  final List<int> years;
+  final String? message;
+}
+
 class HistoriPelayananLoad {
   const HistoriPelayananLoad({
     this.items = const [],
@@ -2036,6 +2164,73 @@ class AuthApi {
       return const HasilLpkLoad(message: 'Could not reach the server');
     } on Object {
       return const HasilLpkLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<RemunerasiPeriodsLoad> remunerasiPeriods(String token) async {
+    try {
+      final response = await _client
+          .get(
+            apiUri(baseUrl, '/doctor/remunerasi/periods'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(apiRequestTimeout);
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Periode remunerasi gagal dimuat');
+        return RemunerasiPeriodsLoad(message: message);
+      }
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      final months = <String>[
+        if (data['months'] is List)
+          for (final item in data['months'] as List)
+            if (item is String && item.trim().isNotEmpty) item.trim(),
+      ];
+      final years = <int>[
+        if (data['years'] is List)
+          for (final item in data['years'] as List)
+            if (item is num) item.toInt(),
+      ];
+      return RemunerasiPeriodsLoad(months: months, years: years);
+    } on TimeoutException {
+      return const RemunerasiPeriodsLoad(message: 'Could not reach the server');
+    } on Object {
+      return const RemunerasiPeriodsLoad(message: 'Could not reach the server');
+    }
+  }
+
+  Future<RemunerasiLoad> doctorRemunerasi(
+    String token, {
+    required String bulan,
+    required int tahun,
+  }) async {
+    try {
+      final response = await _client
+          .get(
+            apiUri(baseUrl, '/doctor/remunerasi', {
+              'bulan': bulan.trim(),
+              'tahun': '$tahun',
+            }),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(apiRequestTimeout);
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || !_isSuccess(decoded)) {
+        final message = _messageOf(decoded, 'Remunerasi gagal dimuat');
+        return RemunerasiLoad(message: message);
+      }
+      final data = _mapData(decoded) ?? const <String, dynamic>{};
+      return RemunerasiLoad(data: RemunerasiData.fromJson(data));
+    } on TimeoutException {
+      return const RemunerasiLoad(message: 'Could not reach the server');
+    } on Object {
+      return const RemunerasiLoad(message: 'Could not reach the server');
     }
   }
 
